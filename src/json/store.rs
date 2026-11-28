@@ -4,7 +4,7 @@ use serde::{
     Deserialize, Serialize, de::DeserializeOwned,
 };
 
-use crate::{Store, json::{OpJsonLoad, OpJsonSave}};
+use crate::{IDListLike, Store, StoreLike, json::{OpJsonLoad, OpJsonSave}, store};
 
 impl<T: Clone + DeserializeOwned> Store<T> {
     pub fn read_json_file(path: &str) -> Result<Store<T>, ()> {
@@ -41,7 +41,7 @@ impl<'de,T: Clone + DeserializeOwned> Deserialize<'de> for Store<T>
     where
         D: serde::Deserializer<'de> {
         let kv = Vec::<(usize,T)>::deserialize(deserializer)?;
-        let mut result: Store<T> = Store::new();
+        let mut result: Store<T> = store();
         for (id, value) in kv {
             result = result.clone() | (id, value);
         }

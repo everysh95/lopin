@@ -3,7 +3,7 @@ use std::{fs::{File, create_dir_all, read_dir}, io::{Read, Write}, ops::{Shl, Sh
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Store, Table, TableAnyValue::{self, FloatValue, IntValue, StringValue, UintValue}, col_names, float_store, int_store, json::{OpJsonLoad, OpJsonSave, json_load, json_save}, op_fn, store, str_store, table, uint_store,
+    IDListLike, Store, StoreLike, Table, TableAnyValue::{self, FloatValue, IntValue, StringValue, UintValue}, col_names, float_store, int_store, json::{OpJsonLoad, OpJsonSave, json_load, json_save}, op_fn, store, str_store, table, uint_store,
 };
 
 #[derive(Debug, Deserialize, Serialize)]

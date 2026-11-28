@@ -3,7 +3,7 @@ use std::
 ;
 
 use crate::{
-    Store, TableAnyValue::{FloatValue, IntValue, StringValue, UintValue}, op_set, op_where, store,
+    Store, StoreLike, TableAnyValue::{FloatValue, IntValue, StringValue, UintValue}, core::store::IDListLike, op_set, op_where, store,
 };
 
 #[derive(Debug, Clone)]
@@ -443,30 +443,30 @@ impl BitOr<(String, Store<String>)> for Table {
 pub fn table(name: &str) -> Table {
     Table {
         table_name: name.to_string(),
-        int_store: Store::new(),
-        uint_store: Store::new(),
-        float_store: Store::new(),
-        str_store: Store::new(),
-        col_name: Store::new(),
+        int_store: store(),
+        uint_store: store(),
+        float_store: store(),
+        str_store: store(),
+        col_name: store(),
         max_id: 0,
         max_sid: 0,
     }
 }
 
 pub fn col_int(name: &str) -> (String, Store<i64>) {
-    (name.to_string(), Store::new())
+    (name.to_string(), store())
 }
 
 pub fn col_uint(name: &str) -> (String, Store<u64>) {
-    (name.to_string(), Store::new())
+    (name.to_string(), store())
 }
 
 pub fn col_float(name: &str) -> (String, Store<f64>) {
-    (name.to_string(), Store::new())
+    (name.to_string(), store())
 }
 
 pub fn col_str(name: &str) -> (String, Store<String>) {
-    (name.to_string(), Store::new())
+    (name.to_string(), store())
 }
 
 impl BitOr<(&str, i64)> for Store<(String, TableAnyValue)> {
@@ -581,22 +581,22 @@ impl BitOrAssign<Store<TableAnyValue>> for Table {
                 TableAnyValue::IntValue(v) => {
                     let mut s = self.int_store.select(id).unwrap().clone();
                     s = s | (self.max_id, v.clone());
-                    self.int_store <<= Store::new() | (id, s);
+                    self.int_store.update(id, s);
                 }
                 TableAnyValue::UintValue(v) => {
                     let mut s = self.uint_store.select(id).unwrap().clone();
                     s = s | (self.max_id, v.clone());
-                    self.uint_store <<= Store::new() | (id, s);
+                    self.uint_store.update(id, s);
                 }
                 TableAnyValue::FloatValue(v) => {
                     let mut s = self.float_store.select(id).unwrap().clone();
                     s = s | (self.max_id, v.clone());
-                    self.float_store <<= Store::new() | (id, s);
+                    self.float_store.update(id, s);
                 }
                 TableAnyValue::StringValue(v) => {
                     let mut s = self.str_store.select(id).unwrap().clone();
                     s = s | (self.max_id, v.clone());
-                    self.str_store <<= Store::new() | (id, s);
+                    self.str_store.update(id, s);
                 }
             };
         }
@@ -622,22 +622,22 @@ impl ShlAssign<Store<Store<TableAnyValue>>> for Table {
                     TableAnyValue::IntValue(v) => {
                         let mut s = self.int_store.select(sid).unwrap().clone();
                         s <<= store() | (id, v.clone());
-                        self.int_store <<= Store::new() | (sid, s);
+                        self.int_store.update(sid, s);
                     }
                     TableAnyValue::UintValue(v) => {
                         let mut s = self.uint_store.select(sid).unwrap().clone();
                         s <<= store() | (id, v.clone());
-                        self.uint_store <<= Store::new() | (sid, s);
+                        self.uint_store.update(sid, s);
                     }
                     TableAnyValue::FloatValue(v) => {
                         let mut s = self.float_store.select(sid).unwrap().clone();
                         s <<= store() | (id, v.clone());
-                        self.float_store <<= Store::new() | (sid, s);
+                        self.float_store.update(sid, s);
                     }
                     TableAnyValue::StringValue(v) => {
                         let mut s = self.str_store.select(sid).unwrap().clone();
                         s <<= store() | (id, v.clone());
-                        self.str_store <<= Store::new() | (sid, s);
+                        self.str_store.update(sid, s);
                     }
                 }
             };

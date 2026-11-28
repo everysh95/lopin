@@ -2,8 +2,8 @@ use super::*;
 
 #[test]
 fn it_works_01() {
-    let mut s1: Store<String> = Store::new();
-    let mut s2: Store<String> = Store::new();
+    let mut s1: Store<String> = store();
+    let mut s2: Store<String> = store();
     s1 |= Some(String::from("test01"));
     s1 |= Some(String::from("test02"));
     s1 |= Some(String::from("test03"));
@@ -20,8 +20,8 @@ fn it_works_01() {
 
 #[test]
 fn it_works_02() {
-    let mut s1: Store<String> = Store::new();
-    let mut s2: Store<String> = Store::new();
+    let mut s1: Store<String> = store();
+    let mut s2: Store<String> = store();
     s1 |= Some(String::from("test01"));
     s1 |= Some(String::from("test02"));
     s1 |= Some(String::from("test03"));
@@ -37,8 +37,8 @@ fn it_works_02() {
 
 #[test]
 fn it_works_03() {
-    let mut s1: Store<String> = Store::new();
-    let mut s2: Store<String> = Store::new();
+    let mut s1: Store<String> = store();
+    let mut s2: Store<String> = store();
     s1 |= Some(String::from("test01"));
     s1 |= Some(String::from("test02"));
     s1 |= Some(String::from("test03"));
@@ -56,8 +56,8 @@ fn it_works_03() {
 
 #[test]
 fn it_works_04() {
-    let mut s1: Store<String> = Store::new();
-    let mut s2: Store<String> = Store::new();
+    let mut s1: Store<String> = store();
+    let mut s2: Store<String> = store();
     s1 |= Some(String::from("test01"));
     s1 |= Some(String::from("test02"));
     s1 |= Some(String::from("test03"));
@@ -74,7 +74,7 @@ fn it_works_04() {
 
 #[test]
 fn it_works_05() {
-    let s2: Store<String> = Store::new()
+    let s2: Store<String> = store()
         | Some("test01-02".to_string())
         | Some("test02-02".to_string())
         | Some("test03-02".to_string());
@@ -86,7 +86,7 @@ fn it_works_05() {
 
 #[test]
 fn it_works_06() {
-    let s1: Store<usize> = Store::new()
+    let s1: Store<usize> = store()
       | (1,10)
       | (2,20)
       | (3,2);

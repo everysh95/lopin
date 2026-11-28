@@ -1,7 +1,7 @@
 use std::ops::{BitAnd, BitOr, BitOrAssign, Shl, ShlAssign};
 
 
-use crate::{Store, Table, op_set, op_where, store, table_name};
+use crate::{IDListLike, Store, StoreLike, Table, op_set, op_where, store, table_name};
 
 
 #[derive(Debug,Clone)]

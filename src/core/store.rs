@@ -1,4 +1,4 @@
-use std::{ops::{BitAnd, BitOr, BitOrAssign, Not, Shl, ShlAssign, Shr }, sync::Arc};
+use std::{collections::HashSet, ops::{BitAnd, BitOr, BitOrAssign, Not, Shl, ShlAssign, Shr }, sync::Arc};
 
 #[derive(Debug, Clone)]
 pub struct Store<ValueType: Clone> {
@@ -11,8 +11,8 @@ pub struct IDList {
     ids: Vec<usize>,
 }
 
-impl IDList {
-    pub fn get_ids(self: &Self) -> Vec<usize> {
+impl IDListLike for IDList {
+    fn get_ids(self: &Self) -> Vec<usize> {
         self.ids.clone()
     }
 }
@@ -35,7 +35,10 @@ pub fn op_map<LVT: Clone + 'static,RVT: Clone + 'static>(rf : Arc<dyn Fn(LVT) ->
 
 
 pub fn store<LVT: Clone>() -> Store<LVT> {
-    Store::new()
+    Store {
+        max_id: 0,
+        values: vec![],
+    }
 }
 
 pub struct OpValues;
@@ -53,14 +56,44 @@ pub enum StoreError {
     DuplicateInsert,
 }
 
-impl<ValueType: Clone> Store<ValueType> {
-    pub fn new() -> Store<ValueType> {
-        Store {
-            max_id: 0,
-            values: vec![],
-        }
+pub trait IDListLike {
+    fn get_ids(self: &Self) -> Vec<usize>;
+    fn get_max_id(self: &Self) -> usize {
+        self.get_ids().iter().cloned().max().unwrap_or_default()
     }
-    pub fn select(self: &Self, id: usize) -> Option<ValueType> {
+    fn get_next_id(self: &Self) -> usize {
+        for id in 1..self.get_max_id() {
+            if !self.get_ids().contains(&id) {
+                return id;
+            }
+        }
+        self.get_max_id() + 1
+    }
+}
+
+impl<ValueType: Clone> IDListLike for Store<ValueType> {
+    fn get_ids(self: &Self) -> Vec<usize> {
+        self.values.iter().map(|(rid,_)| *rid).collect()
+    }
+}
+
+pub trait StoreLike<T :Clone> : IDListLike{
+    fn select(self: &Self, id: usize) -> Option<T>;
+    fn insert(self: &mut Self, id: usize, value: T);
+    fn update(self: &mut Self, id: usize, value: T);
+    fn get_values(self: &Self) -> Vec<T>;
+    fn deep_copy(self: &Self) -> Store<T> {
+        let mut res = store();
+        for id in self.get_ids() {
+            let value = self.select(id).unwrap();
+            res.insert(id, value);
+        }
+        res
+    }
+}
+
+impl<ValueType: Clone> StoreLike<ValueType> for  Store<ValueType> {
+     fn select(self: &Self, id: usize) -> Option<ValueType> {
         let pos = self.values.iter().position(|(rid,_)| *rid == id);
         if let Some(pos) = pos {
             Some(self.values[pos].1.clone())
@@ -68,7 +101,7 @@ impl<ValueType: Clone> Store<ValueType> {
             None
         }
     }
-    pub fn insert(self: &mut Self, id: usize, value: ValueType) {
+    fn insert(self: &mut Self, id: usize, value: ValueType) {
         if self.get_ids().iter().all(|i| *i != id) {
             self.values.push((id, value));
             if self.max_id < id.clone() {
@@ -76,14 +109,15 @@ impl<ValueType: Clone> Store<ValueType> {
             }
         }
     }
-    pub fn get_ids(self: &Self) -> Vec<usize> {
-        self.values.iter().map(|(rid,_)| *rid).collect()
+    fn update(self: &mut Self, id: usize, value: ValueType) {
+        self.values.iter_mut().for_each(|(i,v)| {
+            if *i == id {
+                *v = value.clone();
+            }
+        });
     }
-    pub fn get_values(self: &Self) -> Vec<ValueType> {
+    fn get_values(self: &Self) -> Vec<ValueType> {
         self.values.iter().map(|(_,v)| v.clone()).collect()
-    }
-    pub fn get_max_id(self: &Self) -> usize {
-        self.max_id
     }
 }
 
@@ -183,17 +217,21 @@ impl<LVT: Clone, RVT: Clone> BitOr<Store<RVT>> for Store<LVT> {
         let mut ids: Vec<_> = self.get_ids();
         let mut ids2: Vec<_> = rhs.get_ids();
         ids.append(&mut ids2);
-        IDList { ids }
+        let uh: HashSet<_> = ids.iter().cloned().collect();
+        let result: Vec<_> = uh.iter().cloned().collect();
+        IDList { ids: result }
     }
 }
 
 impl BitOr<IDList> for IDList {
     type Output = IDList;
     fn bitor(self, rhs: IDList) -> Self::Output {
-        let mut ids = self.ids;
-        let mut ids2 = rhs.ids;
+        let mut ids = self.get_ids();
+        let mut ids2 = rhs.get_ids();
         ids.append(&mut ids2);
-        IDList { ids }
+        let uh: HashSet<_> = ids.iter().cloned().collect();
+        let result: Vec<_> = uh.iter().cloned().collect();
+        IDList { ids: result }
     }
 }
 
@@ -234,72 +272,52 @@ impl<LVT: Clone> BitOr<Option<LVT>> for Store<LVT> {
 
 impl<LVT: Clone> ShlAssign<Arc<dyn Fn(LVT) -> LVT>> for Store<LVT> {
     fn shl_assign(&mut self, rhs: Arc<dyn Fn(LVT) -> LVT>) {
-        self.values = self
-            .get_ids()
-            .iter()
-            .cloned()
-            .zip(self.get_values())
-            .map(|(id,value)| (id, rhs(value)))
-            .collect();
+        for id in self.get_ids() {
+            let value = self.select(id).unwrap();
+            self.update(id, rhs(value));
+        }
     }
 }
 
 impl<LVT: Clone,F: Fn(LVT) -> LVT> ShlAssign<Arc<F>> for Store<LVT> {
     fn shl_assign(&mut self, rhs: Arc<F>) {
-        self.values = self
-            .get_ids()
-            .iter()
-            .cloned()
-            .zip(self.get_values())
-            .map(|(id,value)| (id, rhs(value)))
-            .collect();
+        for id in self.get_ids() {
+            let value = self.select(id).unwrap();
+            self.update(id, rhs(value));
+        }
     }
 }
 
 impl<LVT: Clone> ShlAssign<Store<LVT>> for Store<LVT> {
     fn shl_assign(&mut self, rhs: Store<LVT>) {
-        self.values = self.get_ids()
-            .iter()
-            .cloned()
-            .zip(self.get_values())
-            .map(|(ri,rv)| {
-                if let Some(v) = rhs.select(ri) {
-                    (ri,v)
-                } else {
-                    (ri,rv)
-                }
-            })
-            .collect();
+        for id in rhs.get_ids() {
+            let value = rhs.select(id).unwrap();
+            self.update(id, value);
+        }
     }
 }
 
 impl<LVT: Clone,RVT: Clone> Shl<Arc<dyn Fn(LVT) -> RVT>> for Store<LVT> {
     type Output = Store<RVT>;
     fn shl(self, rhs: Arc<dyn Fn(LVT) -> RVT>) -> Self::Output {
-        let max_id = self.max_id;
-        let values = self
-            .get_ids()
-            .iter()
-            .cloned()
-            .zip(self.get_values())
-            .map(|(id,value)| (id, rhs(value)))
-            .collect();
-        Store { max_id, values }
+        let mut result = store();
+        for id in self.get_ids() {
+            let value = self.select(id).unwrap();
+            result.insert(id, rhs(value));
+        }
+        result
     }
 }
 
 impl<LVT: Clone,RVT: Clone, F : Fn(LVT) -> RVT> Shl<Arc<F>> for Store<LVT> {
     type Output = Store<RVT>;
     fn shl(self, rhs: Arc<F>) -> Self::Output {
-        let max_id = self.max_id;
-        let values = self
-            .get_ids()
-            .iter()
-            .cloned()
-            .zip(self.get_values())
-            .map(|(id,value)| (id, rhs(value)))
-            .collect();
-        Store { max_id, values }
+        let mut result = store();
+        for id in self.get_ids() {
+            let value = self.select(id).unwrap();
+            result.insert(id, rhs(value));
+        }
+        result
     }
 }
 

@@ -19,7 +19,7 @@ fn it_works_01() {
 
 #[test]
 fn it_works_02() {
-    let s2: Store<String> = Store::new()
+    let s2: Store<String> = store()
     | Some("test01".to_string())
     | Some("test02".to_string())
     | Some("test03".to_string())
@@ -30,9 +30,9 @@ fn it_works_02() {
 
 #[test]
 fn it_works_03() {
-    let s2: Store<Store<String>> = Store::new()
-    | Some(Store::new() | Some("test01".to_string()) | Some("test02".to_string()) | Some("test03".to_string()))
-    | Some(Store::new() | Some("test01-02".to_string()) | Some("test02-02".to_string()))
+    let s2: Store<Store<String>> = store()
+    | Some(store() | Some("test01".to_string()) | Some("test02".to_string()) | Some("test03".to_string()))
+    | Some(store() | Some("test01-02".to_string()) | Some("test02-02".to_string()))
     ;
     let _ss = s2 >> json_save("./testdoc/test.json");
     let _s3 : Store<Store<String>> = store() << json_load("./testdoc/test2.json");

@@ -10,6 +10,8 @@ pub use store::op_values;
 pub use store::map_values;
 pub use store::store;
 pub use store::Store;
+pub use store::StoreLike;
+pub use store::IDListLike;
 pub use store::StoreError;
 pub use table::*;
 pub use db::*;
