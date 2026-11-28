@@ -81,15 +81,8 @@ pub trait StoreLike<T :Clone> : IDListLike{
     fn select(self: &Self, id: usize) -> Option<T>;
     fn insert(self: &mut Self, id: usize, value: T);
     fn update(self: &mut Self, id: usize, value: T);
+    fn delete(self: &mut Self, id: usize);
     fn get_values(self: &Self) -> Vec<T>;
-    fn deep_copy(self: &Self) -> Store<T> {
-        let mut res = store();
-        for id in self.get_ids() {
-            let value = self.select(id).unwrap();
-            res.insert(id, value);
-        }
-        res
-    }
 }
 
 impl<ValueType: Clone> StoreLike<ValueType> for  Store<ValueType> {
@@ -115,6 +108,10 @@ impl<ValueType: Clone> StoreLike<ValueType> for  Store<ValueType> {
                 *v = value.clone();
             }
         });
+    }
+    fn delete(self: &mut Self, id: usize) {
+        let pos = self.values.iter().position(|(rid,_)| *rid == id).unwrap();
+        self.values.remove(pos);
     }
     fn get_values(self: &Self) -> Vec<ValueType> {
         self.values.iter().map(|(_,v)| v.clone()).collect()
@@ -232,6 +229,12 @@ impl BitOr<IDList> for IDList {
         let uh: HashSet<_> = ids.iter().cloned().collect();
         let result: Vec<_> = uh.iter().cloned().collect();
         IDList { ids: result }
+    }
+}
+
+impl<LVT: Clone> BitOrAssign<LVT> for Store<LVT> {
+    fn bitor_assign(&mut self, rhs: LVT) {
+        self.insert(self.max_id + 1, rhs);
     }
 }
 

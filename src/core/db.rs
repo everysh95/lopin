@@ -1,12 +1,12 @@
-use std::ops::{BitAnd, BitOr, BitOrAssign, Shl, ShlAssign};
+use std::sync::Arc;
+use tokio::sync::RwLock;
 
-
-use crate::{IDListLike, Store, StoreLike, Table, op_set, op_where, store, table_name};
+use crate::{IDListLike, Store, StoreLike, Table, TableAnyValue, core::store::IDList, op_where, store, table_name};
 
 
 #[derive(Debug,Clone)]
 pub struct DataBase {
-    tables: Store<Table>,
+    tables: Store<Arc<RwLock<Table>>>,
     table_names: Store<String>
 }
 
@@ -14,47 +14,43 @@ pub fn database() -> DataBase {
     DataBase { tables: store(), table_names: store() }
 }
 
-impl BitAnd<&str> for DataBase {
-   type Output = Table;
-   fn bitand(self, rhs: &str) -> Self::Output {
-       (self.table_names & op_where(|n| &n == rhs) & self.tables).get_values()[0].clone()
-   }
-}
-
-impl BitOr<Table> for DataBase {
-   type Output = DataBase; 
-   fn bitor(self, rhs: Table) -> Self::Output {
-        let name = rhs.clone() & table_name();
-        let mut res = self.clone();
-        res.table_names = res.table_names | Some(name.to_string());
-        res.tables = res.tables | (res.table_names.get_max_id(), rhs);
-        res
-   }
-}
-
-impl BitOrAssign<Table> for DataBase  {
-    fn bitor_assign(&mut self, rhs: Table) {
-        let name = rhs.clone() & table_name();
-        self.table_names = self.table_names.clone() | Some(name.to_string());
-        self.tables = self.tables.clone() | (self.table_names.get_max_id(), rhs);
+impl DataBase {
+    pub fn create_table(&mut self,table: Table) {
+        let name = table.clone() & table_name();
+        let id = self.table_names.get_max_id() + 1;
+        self.table_names.insert(id, name);
+        self.tables.insert(id, Arc::new(RwLock::new(table)));
     }
-}
-
-impl ShlAssign<Table> for DataBase {
-    fn shl_assign(&mut self, rhs: Table) {
-        let name = rhs.clone() & table_name();
-        self.tables <<= self.table_names.clone()
-            & op_where(|n| n == name.clone())
-            & self.tables.clone()
-            << op_set(|_| rhs.clone());
+    pub async fn delete_table(&mut self,table_name: &str) {
+        let ids = self.table_names.clone() & op_where(|n| &n == table_name);
+        for id in ids.get_ids() {
+            self.table_names.delete(id);
+            self.tables.delete(id);
+        }
     }
-}
-
-impl Shl<Table> for DataBase {
-    type Output = DataBase;
-    fn shl(self, rhs: Table) -> Self::Output {
-        let mut res = self.clone();
-        res <<= rhs;
-        res
+    pub async fn select(&self,table_name: &str) -> Store<Store<TableAnyValue>> {
+        (self.table_names.clone() & op_where(|n| &n == table_name) & self.tables.clone()).get_values()[0].read().await.view()
+    }
+    pub async fn insert(&mut self,table_name: &str,values: Store<Store<TableAnyValue>>) {
+        let tables = self.table_names.clone() & op_where(|n| &n == table_name) & self.tables.clone();
+        let tables_value = tables.get_values();
+        let mut t = tables_value[0].write().await;
+        for v in values.get_values() {
+            *t |= v;
+        }
+    }
+    pub async fn update(&mut self,table_name: &str,values: Store<Store<TableAnyValue>>) {
+        let tables = self.table_names.clone() & op_where(|n| &n == table_name) & self.tables.clone();
+        let tables_value = tables.get_values();
+        let mut t = tables_value[0].write().await;
+        *t <<= values;
+    }
+    pub async fn dalete(&mut self,table_name: &str,ids: IDList) {
+        let tables = self.table_names.clone() & op_where(|n| &n == table_name) & self.tables.clone();
+        let tables_value = tables.get_values();
+        let mut t = tables_value[0].write().await;
+        for id in ids.get_ids() {
+            t.delete(id);
+        }
     }
 }

@@ -56,6 +56,21 @@ impl Serialize for Table {
     }
 }
 
+impl Serialize for TableAnyValue {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer
+    {
+        match self {
+            IntValue(v) => v.serialize(serializer),
+            UintValue(v) => v.serialize(serializer),
+            FloatValue(v) => v.serialize(serializer),
+            StringValue(v) => v.serialize(serializer),
+        }
+    }
+    
+}
+
 impl Shr<OpJsonSave> for Table {
     type Output = Table;
     fn shr(self, rhs: OpJsonSave) -> Self::Output {
