@@ -1,8 +1,8 @@
-use std::sync::Arc;
+use std::{cmp::Ordering::Equal, sync::Arc};
 
-use sqlparser::ast::{Expr, Query, Select, TableFactor, Value};
+use sqlparser::ast::{Expr, OrderBy, OrderBySort::{self, Desc}, Query, Select, TableFactor, Value};
 
-use crate::{IDListLike, Store, Table, TableAnyValue, sql::core::{expr_map, expr_only_map, is_true_any}, store};
+use crate::{IDListLike, Store, Table, TableAnyValue::{self, StringValue}, op_fn, sql::core::{expr_map, expr_only_map, is_true_any}, store};
 
 pub fn select_table_map(st: &Select) -> String{
     match st.from.first() {
@@ -118,6 +118,27 @@ pub fn select_lim_map(st: &Query) -> (Option<usize>,Option<usize>) {
     } else {
         return (None,None);
     };
+}
 
-    // Some(n)
+pub fn select_order_by_map(st: &OrderBy, table: &Table) -> Arc<dyn Fn(Store<TableAnyValue>) -> Store<(TableAnyValue,OrderBySort)>> {
+    let table = table.clone();
+    let st = st.clone();
+    match st.kind {
+        sqlparser::ast::OrderByKind::All(_) => {
+            Arc::new(move |value| {
+                value << op_fn(|v| (v,OrderBySort::Asc))
+            })
+        }
+        sqlparser::ast::OrderByKind::Expressions(exprs) => {
+            Arc::new(move |value| {
+                let mut row = store();
+                for exp in exprs.clone() {
+                    if let Some(v) = expr_map(&exp.expr, &table, &value).ok().and_then(|v| v) {
+                        row = row | Some((v,exp.options.sort.unwrap_or(OrderBySort::Asc)));
+                    }
+                }
+                row
+            })
+        }
+    }
 }

@@ -1,6 +1,8 @@
-use sqlparser::ast::{Expr, Value};
+use std::cmp::Ordering::{self, Equal, Greater, Less};
 
-use crate::{Store, StoreLike, Table, TableAnyValue::{self, FloatValue, IntValue, StringValue, UintValue}};
+use sqlparser::ast::{DescribeAlias::Desc, Expr, OrderBySort, Value};
+
+use crate::{IDListLike, Store, StoreLike, Table, TableAnyValue::{self, FloatValue, IntValue, StringValue, UintValue}};
 
 pub fn value_map(value: Value) -> Option<TableAnyValue> {
     match value {
@@ -1172,3 +1174,96 @@ fn try_parse_any(s: String) -> TableAnyValue {
     StringValue(s)
 }
 
+impl Ord for Store<(TableAnyValue,OrderBySort)> {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        for id in 1..(vec![self.get_max_id(),other.get_max_id()].iter().max().unwrap() + 1) {
+            let s_sort = self.select(id).and_then(|(_,s)| Some(s));
+            let o_sort = other.select(id).and_then(|(_,s)| Some(s));
+            let sort = s_sort.or(o_sort).unwrap_or(OrderBySort::Asc);
+            let s = self.select(id).and_then(|(v,_)| Some(v));
+            let o = other.select(id).and_then(|(v,_)| Some(v));
+            match fixed_cmp(s, o, sort) {
+                Less => {return Less;}
+                Greater => {return Greater;}
+                Equal => {}
+            }
+        }
+        std::cmp::Ordering::Equal
+    }
+}
+
+impl PartialOrd for Store<(TableAnyValue,OrderBySort)> {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl PartialEq for Store<(TableAnyValue,OrderBySort)> {
+    fn eq(&self, other: &Self) -> bool {
+        self.cmp(other) == Equal
+    }
+}
+
+impl Eq for Store<(TableAnyValue,OrderBySort)> {
+}
+
+
+pub fn fixed_cmp(a: Option<TableAnyValue>,b: Option<TableAnyValue>, sort: OrderBySort) -> Ordering {
+    if sort == OrderBySort::Desc {
+        match fixed_cmp(a, b, OrderBySort::Asc) {
+            Equal => {return Equal;}
+            Less => {return  Greater;}
+            Greater => {return Less;}
+        }
+    }
+    if a == None {
+        return std::cmp::Ordering::Less;
+    }
+    if b == None {
+        return std::cmp::Ordering::Greater;
+    }
+    let lv = a.unwrap();
+    let rv = b.unwrap();
+    let (lv,rv) = type_fix(lv, rv, true);
+    if let StringValue(lv) = &lv {
+        if let StringValue(rv) = &rv {
+            if lv < rv {
+                return Less;
+            }
+            if lv > rv {
+                return Greater;
+            }
+        }
+    }
+    if let FloatValue(lv) = &lv {
+        if let FloatValue(rv) = &rv {
+            if lv < rv {
+                return Less;
+            }
+            if lv > rv {
+                return Greater;
+            }
+        }
+    }
+    if let IntValue(lv) = &lv {
+        if let IntValue(rv) = &rv {
+            if lv < rv {
+                return Less;
+            }
+            if lv > rv {
+                return Greater;
+            }
+        }
+    }
+    if let UintValue(lv) = &lv {
+        if let UintValue(rv) = &rv {
+            if lv < rv {
+                return Less;
+            }
+            if lv > rv {
+                return Greater;
+            }
+        }
+    }
+    Equal
+}
