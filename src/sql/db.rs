@@ -1,12 +1,12 @@
 use sqlparser::{ast::{ObjectType, SetExpr, Statement}, dialect::GenericDialect, parser::Parser};
 
-use crate::{DataBase, Store, TableAnyValue, normize_values, op_set, op_where, remote::db::RemoteDataBase, sql::{create_table::create_table_map, delete::{delete_table_map, delete_where_map}, insert::{insert_table_map, insert_values_map}, select::{select_col_map, select_table_map, select_where_map}, update::{update_set_map, update_table_map, update_where_map}}, store};
+use crate::{DataBase, IDListLike, Store, StoreLike, Table, TableAnyValue::{self, FloatValue, IntValue, StringValue, UintValue}, col_float, col_int, col_str, col_uint, normize_values, op_fn, op_set, op_where, remote::db::RemoteDataBase, sql::{create_table::create_table_map, delete::{delete_table_map, delete_where_map}, insert::{insert_table_map, insert_values_map}, select::{select_col_map, select_col_name_map, select_table_map, select_where_map}, update::{update_set_map, update_table_map, update_where_map}}, store};
 
 impl DataBase {
-    pub async fn sql(&mut self,sql: &str) -> Store<Store<Store<TableAnyValue>>> {
+    pub async fn sql(&mut self,sql: &str) -> Store<Table> {
         let dialect = GenericDialect {};
         let statement_res = Parser::parse_sql(&dialect, sql);
-        let mut res_list : Store<Store<Store<TableAnyValue>>> = store();
+        let mut res_list : Store<Table> = store();
         match statement_res {
             Err(err) => {
                 println!("error:{}",err);
@@ -66,8 +66,54 @@ impl DataBase {
                                 });
 
                                 let col_op = select_col_map(&st, &table);
-
-                                res_list = res_list | Some(ids & table.view() << col_op)
+                                let col_names = select_col_name_map(&st, &table);
+                                let values = ids & table.view() << col_op;
+                                let mut table = crate::table(&format!("table{}",res_list.get_next_id()));
+                                for sid in col_names.get_ids() {
+                                    let name = col_names.select(sid).unwrap();
+                                    let col = (values.clone() << op_fn(move |s: Store<TableAnyValue>| s.select(sid))).get_values();
+                                    if col.iter().any(|col| match col {
+                                        Some(col) => match col {
+                                            StringValue(_) => true,
+                                            _ => false
+                                        },
+                                        None => false
+                                    }) {
+                                        table = table | col_str(&name);
+                                    }
+                                    if col.iter().any(|col| match col {
+                                        Some(col) => match col {
+                                            FloatValue(_) => true,
+                                            _ => false
+                                        },
+                                        None => false
+                                    }) {
+                                        table = table | col_float(&name);
+                                    }
+                                    if col.iter().any(|col| match col {
+                                        Some(col) => match col {
+                                            IntValue(_) => true,
+                                            _ => false
+                                        },
+                                        None => false
+                                    }) {
+                                        table = table | col_int(&name);
+                                    }
+                                    if col.iter().any(|col| match col {
+                                        Some(col) => match col {
+                                            UintValue(_) => true,
+                                            _ => false
+                                        },
+                                        None => false
+                                    }) {
+                                        table = table | col_uint(&name);
+                                    }
+                                } 
+                                let values = normize_values(&table, values);
+                                for id in values.get_ids() {
+                                    table |= values.select(id).unwrap();
+                                }
+                                res_list = res_list | Some(table);
                             }
                         }
                         _ => {}

@@ -139,6 +139,9 @@ impl Table {
             self.str_store.update(sid, s);
         }
     }
+    pub fn get_table_name(&self) -> String {
+        self.table_name.clone()
+    }
     pub fn get_name(&self, sid: usize) -> Option<String> {
         self.col_name.select(sid)
     }

@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use sqlparser::ast::{Select, TableFactor};
 
-use crate::{Store, Table, TableAnyValue, sql::core::{expr_map, is_true_any}, store};
+use crate::{IDListLike, Store, Table, TableAnyValue, sql::core::{expr_map, is_true_any}, store};
 
 pub fn select_table_map(st: &Select) -> String{
     match st.from.first() {
@@ -49,4 +49,27 @@ pub fn select_col_map(st: &Select, table: &Table) -> Arc<dyn Fn(Store<TableAnyVa
         }
         res
     })
+}
+
+pub fn select_col_name_map(st: &Select, table: &Table) -> Store<String> {
+    let table = table.clone();
+    let st = st.clone();
+    let mut res = store();
+    for (sti,i) in st.projection.clone().iter().zip(0..st.projection.len()) {
+        match sti {
+            sqlparser::ast::SelectItem::UnnamedExpr(_) => {
+                res = res | Some(format!("col{}",i+1));
+            },
+            sqlparser::ast::SelectItem::ExprWithAlias { expr:_, alias:s } => {
+                res = res | Some(s.value.clone());
+            },
+            sqlparser::ast::SelectItem::Wildcard(_) => {
+                for id in table.get_ids() {
+                    res = res | Some(table.get_name(id).unwrap());
+                }
+            },
+            _ => {}
+        }
+    }
+    res
 }
