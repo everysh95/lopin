@@ -9,7 +9,7 @@ pub fn show_table(store: Store<Store<TableAnyValue>>) {
 	let max_id = store.get_ids().iter().map(|id| store.select(*id).unwrap().get_max_id()).max().unwrap_or(0);
 	for id in ids {
 		let row = store.select(id).unwrap();
-		let ids = 1..max_id;
+		let ids = 1..(max_id + 1);
 		let row_texts: Vec<_> = ids.map(|id| {
 			let v = row.select(id.clone());
 			match v {

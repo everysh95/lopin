@@ -1,6 +1,4 @@
-use serde_json::to_string;
-
-use crate::database;
+use crate::{database, util::show_tables};
 
 #[tokio::test]
 async fn it_works_01() {
@@ -10,12 +8,13 @@ async fn it_works_01() {
             create table test01 (
                 col01 integer,
                 col02 text,
-                col03 float
+                col03 float,
+                col04 boolean
             );
-            insert into test01 values (0,'',0.0);
+            insert into test01 values (0,'',0.0,false);
             update test01 set col01 = 1;
             select * from test01 where col01 = 1;
         ",
     ).await;
-    println!("{}",to_string(&result).unwrap());
+    show_tables(result);
 }

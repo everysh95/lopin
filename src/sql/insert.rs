@@ -16,7 +16,7 @@ pub fn insert_values_map(st: &Insert) -> Store<Store<TableAnyValue>> {
             sqlparser::ast::SetExpr::Values(values) => {
                 for vl in values.rows {
                     let mut row: Store<TableAnyValue> = store();
-                    for (ve,i) in vl.iter().cloned().zip(1..vl.len()) {
+                    for (ve,i) in vl.iter().cloned().zip(1..(vl.len() + 1)) {
                         match ve {
                             Expr::Value(v) =>  {
                                 if let Some(v) = value_map(v.value) {
