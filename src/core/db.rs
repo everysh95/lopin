@@ -17,9 +17,11 @@ pub fn database() -> DataBase {
 impl DataBase {
     pub fn create_table(&mut self,table: Table) {
         let name = table.clone() & table_name();
-        let id = self.table_names.get_max_id() + 1;
-        self.table_names.insert(id, name);
-        self.tables.insert(id, Arc::new(RwLock::new(table)));
+        if !self.table_names.get_values().contains(&name) {
+            let id = self.table_names.get_max_id() + 1;
+            self.table_names.insert(id, name);
+            self.tables.insert(id, Arc::new(RwLock::new(table)));
+        }
     }
     pub async fn delete_table(&mut self,table_name: &str) {
         let ids = self.table_names.clone() & op_where(|n| &n == table_name);
@@ -52,5 +54,8 @@ impl DataBase {
         for id in ids.get_ids() {
             t.delete(id);
         }
+    }
+    pub fn get_names(&self) -> Vec<String> {
+        self.table_names.get_values()
     }
 }

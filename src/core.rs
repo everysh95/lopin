@@ -11,6 +11,7 @@ pub use store::map_values;
 pub use store::store;
 pub use store::Store;
 pub use store::StoreLike;
+pub use store::IDList;
 pub use store::IDListLike;
 pub use store::StoreError;
 pub use table::*;

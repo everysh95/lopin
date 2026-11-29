@@ -3,11 +3,12 @@ use std::{fs::{File, create_dir_all, read_dir}, io::{Read, Write}, ops::{Shl, Sh
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    IDListLike, Store, StoreLike, Table, TableAnyValue::{self, FloatValue, IntValue, StringValue, UintValue}, col_names, float_store, int_store, json::{OpJsonLoad, OpJsonSave, json_load, json_save}, op_fn, store, str_store, table, uint_store,
+    IDListLike, Store, StoreLike, Table, TableAnyValue::{self, FloatValue, IntValue, StringValue, UintValue}, col_names, float_store, int_store, json::{OpJsonLoad, OpJsonSave, json_load, json_save}, op_fn, store, str_store, table, table_name, uint_store,
 };
 
 #[derive(Debug, Deserialize, Serialize)]
 struct Helper {
+    table_name: String,
     int_store: Store<Store<i64>>,
     uint_store: Store<Store<u64>>,
     float_store: Store<Store<f64>>,
@@ -35,7 +36,7 @@ impl<'de> Deserialize<'de> for Table {
     {
         let kv = Helper::deserialize(deserializer)?;
         let t =
-            table("") | kv.col_name | kv.int_store | kv.uint_store | kv.float_store | kv.str_store;
+            table(&kv.table_name) | kv.col_name | kv.int_store | kv.uint_store | kv.float_store | kv.str_store;
         Ok(t)
     }
 }
@@ -46,6 +47,7 @@ impl Serialize for Table {
         S: serde::Serializer,
     {
         let kv: Helper = Helper {
+            table_name: self.clone() & table_name(),
             int_store: self.clone() & int_store(),
             uint_store: self.clone() & uint_store(),
             float_store: self.clone() & float_store(),
@@ -71,6 +73,29 @@ impl Serialize for TableAnyValue {
     
 }
 
+
+#[derive(Deserialize)]
+enum TAVHelper {
+    IntValue(i64),
+    UintValue(u64),
+    FloatValue(f64),
+    StringValue(String),
+}
+
+impl<'de> Deserialize<'de> for TableAnyValue {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let kv = TAVHelper::deserialize(deserializer)?;
+        match kv {
+            TAVHelper::IntValue(v) => Ok(IntValue(v)),
+            TAVHelper::UintValue(v) => Ok(UintValue(v)),
+            TAVHelper::FloatValue(v) => Ok(FloatValue(v)),
+            TAVHelper::StringValue(v) => Ok(StringValue(v)),
+        }
+    }
+}
 impl Shr<OpJsonSave> for Table {
     type Output = Table;
     fn shr(self, rhs: OpJsonSave) -> Self::Output {

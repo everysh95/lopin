@@ -4,7 +4,7 @@ use serde::{
     Deserialize, Serialize, de::DeserializeOwned,
 };
 
-use crate::{IDListLike, Store, StoreLike, json::{OpJsonLoad, OpJsonSave}, store};
+use crate::{IDList, IDListLike, Store, StoreLike, json::{OpJsonLoad, OpJsonSave}, store};
 
 impl<T: Clone + DeserializeOwned> Store<T> {
     pub fn read_json_file(path: &str) -> Result<Store<T>, ()> {
@@ -33,9 +33,7 @@ impl<T: Clone + Serialize> Store<T> {
     }
 }
 
-
-
-impl<'de,T: Clone + DeserializeOwned> Deserialize<'de> for Store<T> 
+impl<'de,T: Clone + Deserialize<'de> + 'de> Deserialize<'de> for Store<T> 
 {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
@@ -61,6 +59,31 @@ impl<T: Clone + Serialize> Serialize for Store<T>
             .map(|(i, v)| (i.clone(), v.clone()))
             .collect();
         kv.serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for IDList
+{
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>
+    {
+        let kv = Vec::<usize>::deserialize(deserializer)?;
+        let mut result: Store<usize> = store();
+        for id in kv {
+            result = result.clone() | (id, id);
+        }
+        let res = result.clone() & result;
+        Ok(res)
+    }
+}
+
+impl Serialize for IDList {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer
+    {
+        self.get_ids().serialize(serializer)
     }
 }
 
