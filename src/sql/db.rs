@@ -126,7 +126,7 @@ impl DataBase {
 }
 
 impl RemoteDataBase {
-    pub async fn sql(&mut self,sql: &str) -> Store<Table> {
+    pub async fn sql(&self,sql: &str) -> Store<Table> {
         let dialect = GenericDialect {};
         let statement_res = Parser::parse_sql(&dialect, sql);
         let mut res_list : Store<Table> = store();
