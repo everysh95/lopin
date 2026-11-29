@@ -69,56 +69,44 @@ impl Table {
     pub fn select(self: &Self, id: usize) -> Store<TableAnyValue> {
         let mut values: Store<TableAnyValue> = store();
         for sid in self.int_store.get_ids() {
-            values = values
-                | (
-                    sid,
-                    IntValue(
-                        self.int_store
-                        .select(sid)
-                        .unwrap()
-                        .select(id)
-                        .unwrap(),
-                    )
-                )
+            if let Some(v) =
+                self.int_store
+                .select(sid)
+                .unwrap()
+                .select(id)
+            {
+                values = values | ( sid, IntValue(v))
+            }
         }
         for sid in self.uint_store.get_ids() {
-            values = values
-                | (
-                    sid,
-                    UintValue(
-                        self.uint_store
-                        .select(sid)
-                        .unwrap()
-                        .select(id)
-                        .unwrap(),
-                    )
-                )
+            if let Some(v) =
+                self.uint_store
+                .select(sid)
+                .unwrap()
+                .select(id)
+            {
+                values = values | ( sid, UintValue(v))
+            }
         }
         for sid in self.float_store.get_ids() {
-            values = values
-                | (
-                    sid,
-                    TableAnyValue::FloatValue(
-                        self.float_store
-                        .select(sid)
-                        .unwrap()
-                        .select(id)
-                        .unwrap(),
-                    )
-                )
+            if let Some(v) =
+                self.float_store
+                .select(sid)
+                .unwrap()
+                .select(id)
+            {
+                values = values | ( sid, FloatValue(v))
+            }
         }
         for sid in self.str_store.get_ids() {
-            values = values
-                | (
-                    sid,
-                    TableAnyValue::StringValue(
-                        self.str_store
-                        .select(sid)
-                        .unwrap()
-                        .select(id)
-                        .unwrap()
-                    )
-                )
+            if let Some(v) =
+                self.str_store
+                .select(sid)
+                .unwrap()
+                .select(id)
+            {
+                values = values | ( sid, StringValue(v))
+            }
         }
         values
     }
