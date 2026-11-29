@@ -187,8 +187,8 @@ impl RemoteDataBase {
                                 }
                             }
                         }
-                        Statement::Query(st) => {
-                            if let SetExpr::Select(st) = *st.body {
+                        Statement::Query(q) => {
+                            if let SetExpr::Select(st) = *q.clone().body {
                                 let table_name = select_table_map(st.as_ref());
                                 let table = self.select_table(&table_name).await;
 
@@ -199,6 +199,7 @@ impl RemoteDataBase {
 
                                 let col_op = select_col_map(&st, &table);
                                 let col_names = select_col_name_map(&st, &table);
+                                let (limit,offset) = select_lim_map(q.as_ref());
                                 let values = ids & table.view() << col_op;
                                 let mut table = crate::table(&format!("table{}",res_list.get_next_id()));
                                 for sid in col_names.get_ids() {
@@ -242,7 +243,15 @@ impl RemoteDataBase {
                                     }
                                 } 
                                 let values = normize_values(&table, values);
-                                for id in values.get_ids() {
+                                let mut ids = values.get_ids();
+                                ids.sort();
+                                if let Some(offset) = offset {
+                                    ids = ids[offset..].to_vec();
+                                }
+                                if let Some(limit) = limit {
+                                    ids = ids[..limit].to_vec();
+                                }
+                                for id in ids {
                                     table |= values.select(id).unwrap();
                                 }
                                 res_list = res_list | Some(table);
