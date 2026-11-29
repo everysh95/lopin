@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
-use sqlparser::ast::{Select, TableFactor};
+use sqlparser::ast::{Expr, Query, Select, TableFactor, Value};
 
-use crate::{IDListLike, Store, Table, TableAnyValue, sql::core::{expr_map, is_true_any}, store};
+use crate::{IDListLike, Store, Table, TableAnyValue, sql::core::{expr_map, expr_only_map, is_true_any}, store};
 
 pub fn select_table_map(st: &Select) -> String{
     match st.from.first() {
@@ -57,8 +57,15 @@ pub fn select_col_name_map(st: &Select, table: &Table) -> Store<String> {
     let mut res = store();
     for (sti,i) in st.projection.clone().iter().zip(0..st.projection.len()) {
         match sti {
-            sqlparser::ast::SelectItem::UnnamedExpr(_) => {
-                res = res | Some(format!("col{}",i+1));
+            sqlparser::ast::SelectItem::UnnamedExpr(expr) => {
+                match expr {
+                    sqlparser::ast::Expr::Identifier(id) => {
+                        res = res | Some(id.value.clone());
+                    }
+                    _ => {
+                        res = res | Some(format!("col{}",i+1));
+                    }
+                }
             },
             sqlparser::ast::SelectItem::ExprWithAlias { expr:_, alias:s } => {
                 res = res | Some(s.value.clone());
@@ -72,4 +79,45 @@ pub fn select_col_name_map(st: &Select, table: &Table) -> Store<String> {
         }
     }
     res
+}
+
+pub fn select_lim_map(st: &Query) -> (Option<usize>,Option<usize>) {
+    if let Some(limit_expr) = st.limit_clause.clone() {
+        let _ = match limit_expr {
+            sqlparser::ast::LimitClause::LimitOffset { limit, offset, limit_by } => {
+                let limit = limit.and_then(|exp| expr_only_map(&exp).ok().and_then(|p| p)).and_then(|p| match p {
+                    TableAnyValue::FloatValue(v) => Some(v as usize),
+                    TableAnyValue::IntValue(v) => Some(v as usize),
+                    TableAnyValue::UintValue(v) => Some(v as usize),
+                    TableAnyValue::StringValue(v) => v.parse::<usize>().ok()
+                });
+                let offset = offset.and_then(|offset| expr_only_map(&offset.value).ok().and_then(|p| p)).and_then(|p| match p {
+                    TableAnyValue::FloatValue(v) => Some(v as usize),
+                    TableAnyValue::IntValue(v) => Some(v as usize),
+                    TableAnyValue::UintValue(v) => Some(v as usize),
+                    TableAnyValue::StringValue(v) => v.parse::<usize>().ok()
+                });
+                return (limit,offset);
+            }
+            sqlparser::ast::LimitClause::OffsetCommaLimit { offset, limit } => {
+                let limit = expr_only_map(&limit).ok().and_then(|p| p).and_then(|p| match p {
+                    TableAnyValue::FloatValue(v) => Some(v as usize),
+                    TableAnyValue::IntValue(v) => Some(v as usize),
+                    TableAnyValue::UintValue(v) => Some(v as usize),
+                    TableAnyValue::StringValue(v) => v.parse::<usize>().ok()
+                });
+                let offset = expr_only_map(&offset).ok().and_then(|p| p).and_then(|p| match p {
+                    TableAnyValue::FloatValue(v) => Some(v as usize),
+                    TableAnyValue::IntValue(v) => Some(v as usize),
+                    TableAnyValue::UintValue(v) => Some(v as usize),
+                    TableAnyValue::StringValue(v) => v.parse::<usize>().ok()
+                });
+                return (limit,offset);
+            },
+        };
+    } else {
+        return (None,None);
+    };
+
+    // Some(n)
 }

@@ -27,6 +27,535 @@ pub fn value_map(value: Value) -> Option<TableAnyValue> {
     }
 }
 
+pub fn expr_only_map(expr: &Expr) -> Result<Option<TableAnyValue>,()>{
+    match expr {
+        Expr::Value(v) => {
+            Ok(value_map(v.value.clone()))
+        },
+        Expr::BinaryOp { left, op, right } => {
+            match op {
+                sqlparser::ast::BinaryOperator::Plus => {
+                    let lv = expr_only_map(left.as_ref())?;
+                    let rv = expr_only_map(right.as_ref())?;
+                    if lv == None {
+                        return Ok(None);
+                    }
+                    if rv == None {
+                        return Ok(None);
+                    }
+                    let lv = lv.unwrap();
+                    let rv = rv.unwrap();
+                    let (lv,rv) = type_fix(lv, rv, true);
+                    if let FloatValue(lv) = lv {
+                        if let FloatValue(rv) = rv {
+                            return Ok(Some(FloatValue(lv + rv)));
+                        }
+                    }
+                    if let IntValue(lv) = lv {
+                        if let IntValue(rv) = rv {
+                            return Ok(Some(IntValue(lv + rv)));
+                        }
+                    }
+                    if let UintValue(lv) = lv {
+                        if let UintValue(rv) = rv {
+                            return Ok(Some(UintValue(lv + rv)));
+                        }
+                    }
+                    if let StringValue(lv) = lv {
+                        if let StringValue(rv) = rv {
+                            return Ok(Some(StringValue(lv + &rv)));
+                        }
+                    }
+                    Err(())
+                },
+                sqlparser::ast::BinaryOperator::Minus => {
+                    let lv = expr_only_map(left.as_ref())?;
+                    let rv = expr_only_map(right.as_ref())?;
+                    if lv == None {
+                        return Ok(None);
+                    }
+                    if rv == None {
+                        return Ok(None);
+                    }
+                    let lv = lv.unwrap();
+                    let rv = rv.unwrap();
+                    let (lv,rv) = type_fix(lv, rv, true);
+                    if let FloatValue(lv) = lv {
+                        if let FloatValue(rv) = rv {
+                            return Ok(Some(FloatValue(lv - rv)));
+                        }
+                    }
+                    if let IntValue(lv) = lv {
+                        if let IntValue(rv) = rv {
+                            return Ok(Some(IntValue(lv - rv)));
+                        }
+                    }
+                    if let UintValue(lv) = lv {
+                        if let UintValue(rv) = rv {
+                            return Ok(Some(UintValue(lv - rv)));
+                        }
+                    }
+                    Err(())
+                },
+                sqlparser::ast::BinaryOperator::Multiply => {
+                    let lv = expr_only_map(left.as_ref())?;
+                    let rv = expr_only_map(right.as_ref())?;
+                    if lv == None {
+                        return Ok(None);
+                    }
+                    if rv == None {
+                        return Ok(None);
+                    }
+                    let lv = lv.unwrap();
+                    let rv = rv.unwrap();
+                    let (lv,rv) = type_fix(lv, rv, true);
+                    if let FloatValue(lv) = lv {
+                        if let FloatValue(rv) = rv {
+                            return Ok(Some(FloatValue(lv * rv)));
+                        }
+                    }
+                    if let IntValue(lv) = lv {
+                        if let IntValue(rv) = rv {
+                            return Ok(Some(IntValue(lv * rv)));
+                        }
+                    }
+                    if let UintValue(lv) = lv {
+                        if let UintValue(rv) = rv {
+                            return Ok(Some(UintValue(lv * rv)));
+                        }
+                    }
+                    Err(())
+                },
+                sqlparser::ast::BinaryOperator::Divide => {
+                    let lv = expr_only_map(left.as_ref())?;
+                    let rv = expr_only_map(right.as_ref())?;
+                    if lv == None {
+                        return Ok(None);
+                    }
+                    if rv == None {
+                        return Ok(None);
+                    }
+                    let lv = lv.unwrap();
+                    let rv = rv.unwrap();
+                    let (lv,rv) = type_fix(lv, rv, true);
+                    if let FloatValue(lv) = lv {
+                        if let FloatValue(rv) = rv {
+                            return Ok(Some(FloatValue(lv / rv)));
+                        }
+                    }
+                    if let IntValue(lv) = lv {
+                        if let IntValue(rv) = rv {
+                            return Ok(Some(IntValue(lv / rv)));
+                        }
+                    }
+                    if let UintValue(lv) = lv {
+                        if let UintValue(rv) = rv {
+                            return Ok(Some(UintValue(lv / rv)));
+                        }
+                    }
+                    Err(())
+                },
+                sqlparser::ast::BinaryOperator::Modulo => {
+                    let lv = expr_only_map(left.as_ref())?;
+                    let rv = expr_only_map(right.as_ref())?;
+                    if lv == None {
+                        return Ok(None);
+                    }
+                    if rv == None {
+                        return Ok(None);
+                    }
+                    let lv = lv.unwrap();
+                    let rv = rv.unwrap();
+                    let (lv,rv) = type_fix(lv, rv, true);
+                    if let FloatValue(lv) = lv {
+                        if let FloatValue(rv) = rv {
+                            return Ok(Some(FloatValue(lv % rv)));
+                        }
+                    }
+                    if let IntValue(lv) = lv {
+                        if let IntValue(rv) = rv {
+                            return Ok(Some(IntValue(lv % rv)));
+                        }
+                    }
+                    if let UintValue(lv) = lv {
+                        if let UintValue(rv) = rv {
+                            return Ok(Some(UintValue(lv % rv)));
+                        }
+                    }
+                    Err(())
+                },
+                sqlparser::ast::BinaryOperator::StringConcat => {
+                    let lv = expr_only_map(left.as_ref())?;
+                    let rv = expr_only_map(right.as_ref())?;
+                    if lv == None {
+                        return Ok(None);
+                    }
+                    if rv == None {
+                        return Ok(None);
+                    }
+                    let lv = lv.unwrap();
+                    let rv = rv.unwrap();
+                    let lv = match lv {
+                        IntValue(v) => v.to_string(),
+                        UintValue(v) => v.to_string(),
+                        FloatValue(v) => v.to_string(),
+                        StringValue(s) => s,
+                    };
+                    let rv = match rv {
+                        IntValue(v) => v.to_string(),
+                        UintValue(v) => v.to_string(),
+                        FloatValue(v) => v.to_string(),
+                        StringValue(s) => s,
+                    };
+                    Ok(Some(StringValue(lv + &rv)))
+                },
+                sqlparser::ast::BinaryOperator::Gt => {
+                    let lv = expr_only_map(left.as_ref())?;
+                    let rv = expr_only_map(right.as_ref())?;
+                    if lv == None {
+                        return Ok(None);
+                    }
+                    if rv == None {
+                        return Ok(None);
+                    }
+                    let lv = lv.unwrap();
+                    let rv = rv.unwrap();
+                    let (lv,rv) = type_fix(lv, rv, true);
+                    if let FloatValue(lv) = lv {
+                        if let FloatValue(rv) = rv {
+                            return Ok(Some(UintValue(if lv > rv {1} else {0})));
+                        }
+                    }
+                    if let IntValue(lv) = lv {
+                        if let IntValue(rv) = rv {
+                            return Ok(Some(UintValue(if lv > rv {1} else {0})));
+                        }
+                    }
+                    if let UintValue(lv) = lv {
+                        if let UintValue(rv) = rv {
+                            return Ok(Some(UintValue(if lv > rv {1} else {0})));
+                        }
+                    }
+                    if let StringValue(lv) = lv {
+                        if let StringValue(rv) = rv {
+                            return Ok(Some(UintValue(if lv > rv {1} else {0})));
+                        }
+                    }
+                    Err(())
+                },
+                sqlparser::ast::BinaryOperator::Lt => {
+                    let lv = expr_only_map(left.as_ref())?;
+                    let rv = expr_only_map(right.as_ref())?;
+                    if lv == None {
+                        return Ok(None);
+                    }
+                    if rv == None {
+                        return Ok(None);
+                    }
+                    let lv = lv.unwrap();
+                    let rv = rv.unwrap();
+                    let (lv,rv) = type_fix(lv, rv, true);
+                    if let FloatValue(lv) = lv {
+                        if let FloatValue(rv) = rv {
+                            return Ok(Some(UintValue(if lv < rv {1} else {0})));
+                        }
+                    }
+                    if let IntValue(lv) = lv {
+                        if let IntValue(rv) = rv {
+                            return Ok(Some(UintValue(if lv < rv {1} else {0})));
+                        }
+                    }
+                    if let UintValue(lv) = lv {
+                        if let UintValue(rv) = rv {
+                            return Ok(Some(UintValue(if lv < rv {1} else {0})));
+                        }
+                    }
+                    if let StringValue(lv) = lv {
+                        if let StringValue(rv) = rv {
+                            return Ok(Some(UintValue(if lv < rv {1} else {0})));
+                        }
+                    }
+                    Err(())
+                },
+                sqlparser::ast::BinaryOperator::GtEq => {
+                    let lv = expr_only_map(left.as_ref())?;
+                    let rv = expr_only_map(right.as_ref())?;
+                    if lv == None {
+                        return Ok(None);
+                    }
+                    if rv == None {
+                        return Ok(None);
+                    }
+                    let lv = lv.unwrap();
+                    let rv = rv.unwrap();
+                    let (lv,rv) = type_fix(lv, rv, true);
+                    if let FloatValue(lv) = lv {
+                        if let FloatValue(rv) = rv {
+                            return Ok(Some(UintValue(if lv >= rv {1} else {0})));
+                        }
+                    }
+                    if let IntValue(lv) = lv {
+                        if let IntValue(rv) = rv {
+                            return Ok(Some(UintValue(if lv >= rv {1} else {0})));
+                        }
+                    }
+                    if let UintValue(lv) = lv {
+                        if let UintValue(rv) = rv {
+                            return Ok(Some(UintValue(if lv >= rv {1} else {0})));
+                        }
+                    }
+                    if let StringValue(lv) = lv {
+                        if let StringValue(rv) = rv {
+                            return Ok(Some(UintValue(if lv >= rv {1} else {0})));
+                        }
+                    }
+                    Err(())
+                },
+                sqlparser::ast::BinaryOperator::LtEq => {
+                    let lv = expr_only_map(left.as_ref())?;
+                    let rv = expr_only_map(right.as_ref())?;
+                    if lv == None {
+                        return Ok(None);
+                    }
+                    if rv == None {
+                        return Ok(None);
+                    }
+                    let lv = lv.unwrap();
+                    let rv = rv.unwrap();
+                    let (lv,rv) = type_fix(lv, rv, true);
+                    if let FloatValue(lv) = lv {
+                        if let FloatValue(rv) = rv {
+                            return Ok(Some(UintValue(if lv <= rv {1} else {0})));
+                        }
+                    }
+                    if let IntValue(lv) = lv {
+                        if let IntValue(rv) = rv {
+                            return Ok(Some(UintValue(if lv <= rv {1} else {0})));
+                        }
+                    }
+                    if let UintValue(lv) = lv {
+                        if let UintValue(rv) = rv {
+                            return Ok(Some(UintValue(if lv <= rv {1} else {0})));
+                        }
+                    }
+                    if let StringValue(lv) = lv {
+                        if let StringValue(rv) = rv {
+                            return Ok(Some(UintValue(if lv <= rv {1} else {0})));
+                        }
+                    }
+                    Err(())
+                },
+                sqlparser::ast::BinaryOperator::Eq => {
+                    let lv = expr_only_map(left.as_ref())?;
+                    let rv = expr_only_map(right.as_ref())?;
+                    if lv == None {
+                        return Ok(None);
+                    }
+                    if rv == None {
+                        return Ok(None);
+                    }
+                    let lv = lv.unwrap();
+                    let rv = rv.unwrap();
+                    let (lv,rv) = type_fix(lv, rv, true);
+                    if let FloatValue(lv) = lv {
+                        if let FloatValue(rv) = rv {
+                            return Ok(Some(UintValue(if lv == rv {1} else {0})));
+                        }
+                    }
+                    if let IntValue(lv) = lv {
+                        if let IntValue(rv) = rv {
+                            return Ok(Some(UintValue(if lv == rv {1} else {0})));
+                        }
+                    }
+                    if let UintValue(lv) = lv {
+                        if let UintValue(rv) = rv {
+                            return Ok(Some(UintValue(if lv == rv {1} else {0})));
+                        }
+                    }
+                    if let StringValue(lv) = lv {
+                        if let StringValue(rv) = rv {
+                            return Ok(Some(UintValue(if lv == rv {1} else {0})));
+                        }
+                    }
+                    Err(())
+                },
+                sqlparser::ast::BinaryOperator::NotEq => {
+                    let lv = expr_only_map(left.as_ref())?;
+                    let rv = expr_only_map(right.as_ref())?;
+                    if lv == None {
+                        return Ok(None);
+                    }
+                    if rv == None {
+                        return Ok(None);
+                    }
+                    let lv = lv.unwrap();
+                    let rv = rv.unwrap();
+                    let (lv,rv) = type_fix(lv, rv, true);
+                    if let FloatValue(lv) = lv {
+                        if let FloatValue(rv) = rv {
+                            return Ok(Some(UintValue(if lv != rv {1} else {0})));
+                        }
+                    }
+                    if let IntValue(lv) = lv {
+                        if let IntValue(rv) = rv {
+                            return Ok(Some(UintValue(if lv != rv {1} else {0})));
+                        }
+                    }
+                    if let UintValue(lv) = lv {
+                        if let UintValue(rv) = rv {
+                            return Ok(Some(UintValue(if lv != rv {1} else {0})));
+                        }
+                    }
+                    if let StringValue(lv) = lv {
+                        if let StringValue(rv) = rv {
+                            return Ok(Some(UintValue(if lv != rv {1} else {0})));
+                        }
+                    }
+                    Err(())
+                },
+                sqlparser::ast::BinaryOperator::And => {
+                    let lv = expr_only_map(left.as_ref())?;
+                    if is_true_any(lv) {
+                        let rv = expr_only_map(right.as_ref())?;
+                        if is_true_any(rv) {
+                            Ok(Some(UintValue(1)))
+                        } else {
+                            Ok(Some(UintValue(0)))
+                        }
+                    } else {
+                        Ok(Some(UintValue(0)))
+                    }
+                },
+                sqlparser::ast::BinaryOperator::Or => {
+                    let lv = expr_only_map(left.as_ref())?;
+                    if is_true_any(lv) {
+                        Ok(Some(UintValue(1)))
+                    } else {
+                        let rv = expr_only_map(right.as_ref())?;
+                        if is_true_any(rv) {
+                            Ok(Some(UintValue(1)))
+                        } else {
+                            Ok(Some(UintValue(0)))
+                        }
+                    }
+                },
+                sqlparser::ast::BinaryOperator::Xor => {
+                    let lv = expr_only_map(left.as_ref())?;
+                    if is_true_any(lv) {
+                        let rv = expr_only_map(right.as_ref())?;
+                        if is_true_any(rv) {
+                            Ok(Some(UintValue(0)))
+                        } else {
+                            Ok(Some(UintValue(1)))
+                        }
+                    } else {
+                        let rv = expr_only_map(right.as_ref())?;
+                        if is_true_any(rv) {
+                            Ok(Some(UintValue(1)))
+                        } else {
+                            Ok(Some(UintValue(0)))
+                        }
+                    }
+
+                },
+                sqlparser::ast::BinaryOperator::BitwiseOr => {
+                    let lv = expr_only_map(left.as_ref())?;
+                    let rv = expr_only_map(right.as_ref())?;
+                    if lv == None {
+                        return Ok(None);
+                    }
+                    if rv == None {
+                        return Ok(None);
+                    }
+                    let lv = lv.unwrap();
+                    let rv = rv.unwrap();
+                    let (lv,rv) = type_fix(lv, rv, true);
+                    if let FloatValue(lv) = lv {
+                        if let FloatValue(rv) = rv {
+                            return Ok(Some(IntValue(lv as i64 | rv as i64)));
+                        }
+                    }
+                    if let IntValue(lv) = lv {
+                        if let IntValue(rv) = rv {
+                            return Ok(Some(IntValue(lv | rv)));
+                        }
+                    }
+                    if let UintValue(lv) = lv {
+                        if let UintValue(rv) = rv {
+                            return Ok(Some(UintValue(lv | rv)));
+                        }
+                    }
+                    Err(())
+                },
+                sqlparser::ast::BinaryOperator::BitwiseAnd => {
+                    let lv = expr_only_map(left.as_ref())?;
+                    let rv = expr_only_map(right.as_ref())?;
+                    if lv == None {
+                        return Ok(None);
+                    }
+                    if rv == None {
+                        return Ok(None);
+                    }
+                    let lv = lv.unwrap();
+                    let rv = rv.unwrap();
+                    let (lv,rv) = type_fix(lv, rv, true);
+                    if let FloatValue(lv) = lv {
+                        if let FloatValue(rv) = rv {
+                            return Ok(Some(IntValue(lv as i64 & rv as i64)));
+                        }
+                    }
+                    if let IntValue(lv) = lv {
+                        if let IntValue(rv) = rv {
+                            return Ok(Some(IntValue(lv & rv)));
+                        }
+                    }
+                    if let UintValue(lv) = lv {
+                        if let UintValue(rv) = rv {
+                            return Ok(Some(UintValue(lv & rv)));
+                        }
+                    }
+                    Err(())
+                },
+                sqlparser::ast::BinaryOperator::BitwiseXor => {
+                    let lv = expr_only_map(left.as_ref())?;
+                    let rv = expr_only_map(right.as_ref())?;
+                    if lv == None {
+                        return Ok(None);
+                    }
+                    if rv == None {
+                        return Ok(None);
+                    }
+                    let lv = lv.unwrap();
+                    let rv = rv.unwrap();
+                    let (lv,rv) = type_fix(lv, rv, true);
+                    if let FloatValue(lv) = lv {
+                        if let FloatValue(rv) = rv {
+                            return Ok(Some(IntValue(lv as i64 ^ rv as i64)));
+                        }
+                    }
+                    if let IntValue(lv) = lv {
+                        if let IntValue(rv) = rv {
+                            return Ok(Some(IntValue(lv ^ rv)));
+                        }
+                    }
+                    if let UintValue(lv) = lv {
+                        if let UintValue(rv) = rv {
+                            return Ok(Some(UintValue(lv ^ rv)));
+                        }
+                    }
+                    Err(())
+                },
+                _ => {
+                    Err(())
+                }
+            }
+        },
+        _ => {
+            Err(())
+        }
+    }
+}
+
 pub fn expr_map(expr: &Expr, table: &Table, values: &Store<TableAnyValue>) -> Result<Option<TableAnyValue>,()>{
     match expr {
         Expr::Value(v) => {

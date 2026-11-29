@@ -1,6 +1,6 @@
 use sqlparser::{ast::{ObjectType, SetExpr, Statement}, dialect::GenericDialect, parser::Parser};
 
-use crate::{DataBase, IDListLike, Store, StoreLike, Table, TableAnyValue::{self, FloatValue, IntValue, StringValue, UintValue}, col_float, col_int, col_str, col_uint, normize_values, op_fn, op_set, op_where, remote::db::RemoteDataBase, sql::{create_table::create_table_map, delete::{delete_table_map, delete_where_map}, insert::{insert_table_map, insert_values_map}, select::{select_col_map, select_col_name_map, select_table_map, select_where_map}, update::{update_set_map, update_table_map, update_where_map}}, store};
+use crate::{DataBase, IDListLike, Store, StoreLike, Table, TableAnyValue::{self, FloatValue, IntValue, StringValue, UintValue}, col_float, col_int, col_str, col_uint, normize_values, op_fn, op_set, op_where, remote::db::RemoteDataBase, sql::{create_table::create_table_map, delete::{delete_table_map, delete_where_map}, insert::{insert_table_map, insert_values_map}, select::{select_col_map, select_col_name_map, select_lim_map, select_table_map, select_where_map}, update::{update_set_map, update_table_map, update_where_map}}, store};
 
 impl DataBase {
     pub async fn sql(&mut self,sql: &str) -> Store<Table> {
@@ -55,8 +55,8 @@ impl DataBase {
                                 }
                             }
                         }
-                        Statement::Query(st) => {
-                            if let SetExpr::Select(st) = *st.body {
+                        Statement::Query(q) => {
+                            if let SetExpr::Select(st) = *q.clone().body {
                                 let table_name = select_table_map(st.as_ref());
                                 let table = self.select_table(&table_name).await;
 
@@ -67,6 +67,7 @@ impl DataBase {
 
                                 let col_op = select_col_map(&st, &table);
                                 let col_names = select_col_name_map(&st, &table);
+                                let (limit,offset) = select_lim_map(q.as_ref());
                                 let values = ids & table.view() << col_op;
                                 let mut table = crate::table(&format!("table{}",res_list.get_next_id()));
                                 for sid in col_names.get_ids() {
@@ -110,7 +111,15 @@ impl DataBase {
                                     }
                                 } 
                                 let values = normize_values(&table, values);
-                                for id in values.get_ids() {
+                                let mut ids = values.get_ids();
+                                ids.sort();
+                                if let Some(offset) = offset {
+                                    ids = ids[offset..].to_vec();
+                                }
+                                if let Some(limit) = limit {
+                                    ids = ids[..limit].to_vec();
+                                }
+                                for id in ids {
                                     table |= values.select(id).unwrap();
                                 }
                                 res_list = res_list | Some(table);
