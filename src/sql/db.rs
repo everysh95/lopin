@@ -1,6 +1,6 @@
 use sqlparser::{ast::{ObjectType, SetExpr, Statement}, dialect::GenericDialect, parser::Parser};
 
-use crate::{DataBase, Store, TableAnyValue, normize_values, op_set, op_where, remote::db::RemoteDataBase, sql::{create_table::create_table_map, delete::{delete_table_map, delete_where_map}, insert::{insert_table_map, insert_values_map}, select::{select_table_map, select_where_map}, update::{update_set_map, update_table_map, update_where_map}}, store};
+use crate::{DataBase, Store, TableAnyValue, normize_values, op_set, op_where, remote::db::RemoteDataBase, sql::{create_table::create_table_map, delete::{delete_table_map, delete_where_map}, insert::{insert_table_map, insert_values_map}, select::{select_col_map, select_table_map, select_where_map}, update::{update_set_map, update_table_map, update_where_map}}, store};
 
 impl DataBase {
     pub async fn sql(&mut self,sql: &str) -> Store<Store<Store<TableAnyValue>>> {
@@ -64,7 +64,10 @@ impl DataBase {
                                 let ids = table.view() & op_where(|d| {
                                     op(d)
                                 });
-                                res_list = res_list | Some(ids & table.view())
+
+                                let col_op = select_col_map(&st, &table);
+
+                                res_list = res_list | Some(ids & table.view() << col_op)
                             }
                         }
                         _ => {}
@@ -138,7 +141,10 @@ impl RemoteDataBase {
                                 let ids = table.view() & op_where(|d| {
                                     op(d)
                                 });
-                                res_list = res_list | Some(ids & table.view())
+
+                                let col_op = select_col_map(&st, &table);
+
+                                res_list = res_list | Some(ids & table.view() << col_op)
                             }
                         }
                         _ => {}
