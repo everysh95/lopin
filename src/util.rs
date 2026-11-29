@@ -38,7 +38,7 @@ pub fn show_table(store: Store<Store<TableAnyValue>>) {
 	}
 	let mut text_padded:Vec<Vec<String>> = vec![];
 	for text_unpad in texts {
-		let text_padded_r: Vec<_> = (0..text_padded.len()).map(|i| format!("{:<width$}", text_unpad[i], width = max_len[i])).collect();
+		let text_padded_r: Vec<_> = (0..text_unpad.len()).map(|i| format!("{:<width$}", text_unpad[i], width = max_len[i])).collect();
 		text_padded.push(text_padded_r);
 	}
 	for row_texts in text_padded {
