@@ -110,8 +110,9 @@ impl<ValueType: Clone> StoreLike<ValueType> for  Store<ValueType> {
         });
     }
     fn delete(self: &mut Self, id: usize) {
-        let pos = self.values.iter().position(|(rid,_)| *rid == id).unwrap();
-        self.values.remove(pos);
+        if let Some(pos) = self.values.iter().position(|(rid,_)| *rid == id) {
+            self.values.remove(pos);
+        }
     }
     fn get_values(self: &Self) -> Vec<ValueType> {
         self.values.iter().map(|(_,v)| v.clone()).collect()
