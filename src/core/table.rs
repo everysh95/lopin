@@ -157,7 +157,7 @@ impl Display for Table{
         let mut texts = vec![];
         let max_id = self.get_max_id();
         let col_texts: Vec<_> = self.get_ids().iter().map(|id| self.get_name(*id).unwrap()).collect();
-        let mut max_len: Vec<_> = col_texts.iter().map(|r| r.len()).collect();
+        let mut max_len: Vec<_> = col_texts.iter().map(|r| if r.len() < 5 {5} else {r.len()}).collect();
         for id in ids {
             let row = store.select(id).unwrap();
             let ids = 1..(max_id + 1);
