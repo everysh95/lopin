@@ -36,10 +36,10 @@ pub fn select_col_map(st: &Select, table: &Table) -> Arc<dyn Fn(Store<TableAnyVa
         for sti in st.projection.clone() {
             match sti {
                 sqlparser::ast::SelectItem::UnnamedExpr(expr) => {
-                    res = res | expr_map(&expr, &table, &value).ok()
+                    res = res | expr_map(&expr, &table, &value).ok().and_then(|a| a)
                 },
                 sqlparser::ast::SelectItem::ExprWithAlias { expr, alias:_ } => {
-                    res = res | expr_map(&expr, &table, &value).ok()
+                    res = res | expr_map(&expr, &table, &value).ok().and_then(|a| a)
                 },
                 sqlparser::ast::SelectItem::Wildcard(_) => {
                     return value;

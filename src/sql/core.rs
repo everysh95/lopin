@@ -27,21 +27,15 @@ pub fn value_map(value: Value) -> Option<TableAnyValue> {
     }
 }
 
-pub fn expr_map(expr: &Expr, table: &Table, values: &Store<TableAnyValue>) -> Result<TableAnyValue,()>{
+pub fn expr_map(expr: &Expr, table: &Table, values: &Store<TableAnyValue>) -> Result<Option<TableAnyValue>,()>{
     match expr {
         Expr::Value(v) => {
-            if let Some(v) = value_map(v.value.clone()) {
-                Ok(v)
-            } else {
-                Err(())
-            }
+            Ok(value_map(v.value.clone()))
         },
         Expr::Identifier(id_r) => {
             let col = id_r.value.clone();
             if let Some(id) = table.get_id_by_name(&col).get(0) {
-                if let Some(v) = values.select(id.clone()) {
-                    return Ok(v);
-                }
+                return Ok(values.select(id.clone()));
             }
             Err(())
         }
@@ -50,25 +44,33 @@ pub fn expr_map(expr: &Expr, table: &Table, values: &Store<TableAnyValue>) -> Re
                 sqlparser::ast::BinaryOperator::Plus => {
                     let lv = expr_map(left.as_ref(), table, values)?;
                     let rv = expr_map(right.as_ref(), table, values)?;
+                    if lv == None {
+                        return Ok(None);
+                    }
+                    if rv == None {
+                        return Ok(None);
+                    }
+                    let lv = lv.unwrap();
+                    let rv = rv.unwrap();
                     let (lv,rv) = type_fix(lv, rv, true);
                     if let FloatValue(lv) = lv {
                         if let FloatValue(rv) = rv {
-                            return Ok(FloatValue(lv + rv));
+                            return Ok(Some(FloatValue(lv + rv)));
                         }
                     }
                     if let IntValue(lv) = lv {
                         if let IntValue(rv) = rv {
-                            return Ok(IntValue(lv + rv));
+                            return Ok(Some(IntValue(lv + rv)));
                         }
                     }
                     if let UintValue(lv) = lv {
                         if let UintValue(rv) = rv {
-                            return Ok(UintValue(lv + rv));
+                            return Ok(Some(UintValue(lv + rv)));
                         }
                     }
                     if let StringValue(lv) = lv {
                         if let StringValue(rv) = rv {
-                            return Ok(StringValue(lv + &rv));
+                            return Ok(Some(StringValue(lv + &rv)));
                         }
                     }
                     Err(())
@@ -76,20 +78,28 @@ pub fn expr_map(expr: &Expr, table: &Table, values: &Store<TableAnyValue>) -> Re
                 sqlparser::ast::BinaryOperator::Minus => {
                     let lv = expr_map(left.as_ref(), table, values)?;
                     let rv = expr_map(right.as_ref(), table, values)?;
+                    if lv == None {
+                        return Ok(None);
+                    }
+                    if rv == None {
+                        return Ok(None);
+                    }
+                    let lv = lv.unwrap();
+                    let rv = rv.unwrap();
                     let (lv,rv) = type_fix(lv, rv, true);
                     if let FloatValue(lv) = lv {
                         if let FloatValue(rv) = rv {
-                            return Ok(FloatValue(lv - rv));
+                            return Ok(Some(FloatValue(lv - rv)));
                         }
                     }
                     if let IntValue(lv) = lv {
                         if let IntValue(rv) = rv {
-                            return Ok(IntValue(lv - rv));
+                            return Ok(Some(IntValue(lv - rv)));
                         }
                     }
                     if let UintValue(lv) = lv {
                         if let UintValue(rv) = rv {
-                            return Ok(UintValue(lv - rv));
+                            return Ok(Some(UintValue(lv - rv)));
                         }
                     }
                     Err(())
@@ -97,20 +107,28 @@ pub fn expr_map(expr: &Expr, table: &Table, values: &Store<TableAnyValue>) -> Re
                 sqlparser::ast::BinaryOperator::Multiply => {
                     let lv = expr_map(left.as_ref(), table, values)?;
                     let rv = expr_map(right.as_ref(), table, values)?;
+                    if lv == None {
+                        return Ok(None);
+                    }
+                    if rv == None {
+                        return Ok(None);
+                    }
+                    let lv = lv.unwrap();
+                    let rv = rv.unwrap();
                     let (lv,rv) = type_fix(lv, rv, true);
                     if let FloatValue(lv) = lv {
                         if let FloatValue(rv) = rv {
-                            return Ok(FloatValue(lv * rv));
+                            return Ok(Some(FloatValue(lv * rv)));
                         }
                     }
                     if let IntValue(lv) = lv {
                         if let IntValue(rv) = rv {
-                            return Ok(IntValue(lv * rv));
+                            return Ok(Some(IntValue(lv * rv)));
                         }
                     }
                     if let UintValue(lv) = lv {
                         if let UintValue(rv) = rv {
-                            return Ok(UintValue(lv * rv));
+                            return Ok(Some(UintValue(lv * rv)));
                         }
                     }
                     Err(())
@@ -118,20 +136,28 @@ pub fn expr_map(expr: &Expr, table: &Table, values: &Store<TableAnyValue>) -> Re
                 sqlparser::ast::BinaryOperator::Divide => {
                     let lv = expr_map(left.as_ref(), table, values)?;
                     let rv = expr_map(right.as_ref(), table, values)?;
+                    if lv == None {
+                        return Ok(None);
+                    }
+                    if rv == None {
+                        return Ok(None);
+                    }
+                    let lv = lv.unwrap();
+                    let rv = rv.unwrap();
                     let (lv,rv) = type_fix(lv, rv, true);
                     if let FloatValue(lv) = lv {
                         if let FloatValue(rv) = rv {
-                            return Ok(FloatValue(lv / rv));
+                            return Ok(Some(FloatValue(lv / rv)));
                         }
                     }
                     if let IntValue(lv) = lv {
                         if let IntValue(rv) = rv {
-                            return Ok(IntValue(lv / rv));
+                            return Ok(Some(IntValue(lv / rv)));
                         }
                     }
                     if let UintValue(lv) = lv {
                         if let UintValue(rv) = rv {
-                            return Ok(UintValue(lv / rv));
+                            return Ok(Some(UintValue(lv / rv)));
                         }
                     }
                     Err(())
@@ -139,20 +165,28 @@ pub fn expr_map(expr: &Expr, table: &Table, values: &Store<TableAnyValue>) -> Re
                 sqlparser::ast::BinaryOperator::Modulo => {
                     let lv = expr_map(left.as_ref(), table, values)?;
                     let rv = expr_map(right.as_ref(), table, values)?;
+                    if lv == None {
+                        return Ok(None);
+                    }
+                    if rv == None {
+                        return Ok(None);
+                    }
+                    let lv = lv.unwrap();
+                    let rv = rv.unwrap();
                     let (lv,rv) = type_fix(lv, rv, true);
                     if let FloatValue(lv) = lv {
                         if let FloatValue(rv) = rv {
-                            return Ok(FloatValue(lv % rv));
+                            return Ok(Some(FloatValue(lv % rv)));
                         }
                     }
                     if let IntValue(lv) = lv {
                         if let IntValue(rv) = rv {
-                            return Ok(IntValue(lv % rv));
+                            return Ok(Some(IntValue(lv % rv)));
                         }
                     }
                     if let UintValue(lv) = lv {
                         if let UintValue(rv) = rv {
-                            return Ok(UintValue(lv % rv));
+                            return Ok(Some(UintValue(lv % rv)));
                         }
                     }
                     Err(())
@@ -160,6 +194,14 @@ pub fn expr_map(expr: &Expr, table: &Table, values: &Store<TableAnyValue>) -> Re
                 sqlparser::ast::BinaryOperator::StringConcat => {
                     let lv = expr_map(left.as_ref(), table, values)?;
                     let rv = expr_map(right.as_ref(), table, values)?;
+                    if lv == None {
+                        return Ok(None);
+                    }
+                    if rv == None {
+                        return Ok(None);
+                    }
+                    let lv = lv.unwrap();
+                    let rv = rv.unwrap();
                     let lv = match lv {
                         IntValue(v) => v.to_string(),
                         UintValue(v) => v.to_string(),
@@ -172,30 +214,38 @@ pub fn expr_map(expr: &Expr, table: &Table, values: &Store<TableAnyValue>) -> Re
                         FloatValue(v) => v.to_string(),
                         StringValue(s) => s,
                     };
-                    Ok(StringValue(lv + &rv))
+                    Ok(Some(StringValue(lv + &rv)))
                 },
                 sqlparser::ast::BinaryOperator::Gt => {
                     let lv = expr_map(left.as_ref(), table, values)?;
                     let rv = expr_map(right.as_ref(), table, values)?;
+                    if lv == None {
+                        return Ok(None);
+                    }
+                    if rv == None {
+                        return Ok(None);
+                    }
+                    let lv = lv.unwrap();
+                    let rv = rv.unwrap();
                     let (lv,rv) = type_fix(lv, rv, true);
                     if let FloatValue(lv) = lv {
                         if let FloatValue(rv) = rv {
-                            return Ok(UintValue(if lv > rv {1} else {0}));
+                            return Ok(Some(UintValue(if lv > rv {1} else {0})));
                         }
                     }
                     if let IntValue(lv) = lv {
                         if let IntValue(rv) = rv {
-                            return Ok(UintValue(if lv > rv {1} else {0}));
+                            return Ok(Some(UintValue(if lv > rv {1} else {0})));
                         }
                     }
                     if let UintValue(lv) = lv {
                         if let UintValue(rv) = rv {
-                            return Ok(UintValue(if lv > rv {1} else {0}));
+                            return Ok(Some(UintValue(if lv > rv {1} else {0})));
                         }
                     }
                     if let StringValue(lv) = lv {
                         if let StringValue(rv) = rv {
-                            return Ok(UintValue(if lv > rv {1} else {0}));
+                            return Ok(Some(UintValue(if lv > rv {1} else {0})));
                         }
                     }
                     Err(())
@@ -203,25 +253,33 @@ pub fn expr_map(expr: &Expr, table: &Table, values: &Store<TableAnyValue>) -> Re
                 sqlparser::ast::BinaryOperator::Lt => {
                     let lv = expr_map(left.as_ref(), table, values)?;
                     let rv = expr_map(right.as_ref(), table, values)?;
+                    if lv == None {
+                        return Ok(None);
+                    }
+                    if rv == None {
+                        return Ok(None);
+                    }
+                    let lv = lv.unwrap();
+                    let rv = rv.unwrap();
                     let (lv,rv) = type_fix(lv, rv, true);
                     if let FloatValue(lv) = lv {
                         if let FloatValue(rv) = rv {
-                            return Ok(UintValue(if lv < rv {1} else {0}));
+                            return Ok(Some(UintValue(if lv < rv {1} else {0})));
                         }
                     }
                     if let IntValue(lv) = lv {
                         if let IntValue(rv) = rv {
-                            return Ok(UintValue(if lv < rv {1} else {0}));
+                            return Ok(Some(UintValue(if lv < rv {1} else {0})));
                         }
                     }
                     if let UintValue(lv) = lv {
                         if let UintValue(rv) = rv {
-                            return Ok(UintValue(if lv < rv {1} else {0}));
+                            return Ok(Some(UintValue(if lv < rv {1} else {0})));
                         }
                     }
                     if let StringValue(lv) = lv {
                         if let StringValue(rv) = rv {
-                            return Ok(UintValue(if lv < rv {1} else {0}));
+                            return Ok(Some(UintValue(if lv < rv {1} else {0})));
                         }
                     }
                     Err(())
@@ -229,25 +287,33 @@ pub fn expr_map(expr: &Expr, table: &Table, values: &Store<TableAnyValue>) -> Re
                 sqlparser::ast::BinaryOperator::GtEq => {
                     let lv = expr_map(left.as_ref(), table, values)?;
                     let rv = expr_map(right.as_ref(), table, values)?;
+                    if lv == None {
+                        return Ok(None);
+                    }
+                    if rv == None {
+                        return Ok(None);
+                    }
+                    let lv = lv.unwrap();
+                    let rv = rv.unwrap();
                     let (lv,rv) = type_fix(lv, rv, true);
                     if let FloatValue(lv) = lv {
                         if let FloatValue(rv) = rv {
-                            return Ok(UintValue(if lv >= rv {1} else {0}));
+                            return Ok(Some(UintValue(if lv >= rv {1} else {0})));
                         }
                     }
                     if let IntValue(lv) = lv {
                         if let IntValue(rv) = rv {
-                            return Ok(UintValue(if lv >= rv {1} else {0}));
+                            return Ok(Some(UintValue(if lv >= rv {1} else {0})));
                         }
                     }
                     if let UintValue(lv) = lv {
                         if let UintValue(rv) = rv {
-                            return Ok(UintValue(if lv >= rv {1} else {0}));
+                            return Ok(Some(UintValue(if lv >= rv {1} else {0})));
                         }
                     }
                     if let StringValue(lv) = lv {
                         if let StringValue(rv) = rv {
-                            return Ok(UintValue(if lv >= rv {1} else {0}));
+                            return Ok(Some(UintValue(if lv >= rv {1} else {0})));
                         }
                     }
                     Err(())
@@ -255,25 +321,33 @@ pub fn expr_map(expr: &Expr, table: &Table, values: &Store<TableAnyValue>) -> Re
                 sqlparser::ast::BinaryOperator::LtEq => {
                     let lv = expr_map(left.as_ref(), table, values)?;
                     let rv = expr_map(right.as_ref(), table, values)?;
+                    if lv == None {
+                        return Ok(None);
+                    }
+                    if rv == None {
+                        return Ok(None);
+                    }
+                    let lv = lv.unwrap();
+                    let rv = rv.unwrap();
                     let (lv,rv) = type_fix(lv, rv, true);
                     if let FloatValue(lv) = lv {
                         if let FloatValue(rv) = rv {
-                            return Ok(UintValue(if lv <= rv {1} else {0}));
+                            return Ok(Some(UintValue(if lv <= rv {1} else {0})));
                         }
                     }
                     if let IntValue(lv) = lv {
                         if let IntValue(rv) = rv {
-                            return Ok(UintValue(if lv <= rv {1} else {0}));
+                            return Ok(Some(UintValue(if lv <= rv {1} else {0})));
                         }
                     }
                     if let UintValue(lv) = lv {
                         if let UintValue(rv) = rv {
-                            return Ok(UintValue(if lv <= rv {1} else {0}));
+                            return Ok(Some(UintValue(if lv <= rv {1} else {0})));
                         }
                     }
                     if let StringValue(lv) = lv {
                         if let StringValue(rv) = rv {
-                            return Ok(UintValue(if lv <= rv {1} else {0}));
+                            return Ok(Some(UintValue(if lv <= rv {1} else {0})));
                         }
                     }
                     Err(())
@@ -281,25 +355,33 @@ pub fn expr_map(expr: &Expr, table: &Table, values: &Store<TableAnyValue>) -> Re
                 sqlparser::ast::BinaryOperator::Eq => {
                     let lv = expr_map(left.as_ref(), table, values)?;
                     let rv = expr_map(right.as_ref(), table, values)?;
+                    if lv == None {
+                        return Ok(None);
+                    }
+                    if rv == None {
+                        return Ok(None);
+                    }
+                    let lv = lv.unwrap();
+                    let rv = rv.unwrap();
                     let (lv,rv) = type_fix(lv, rv, true);
                     if let FloatValue(lv) = lv {
                         if let FloatValue(rv) = rv {
-                            return Ok(UintValue(if lv == rv {1} else {0}));
+                            return Ok(Some(UintValue(if lv == rv {1} else {0})));
                         }
                     }
                     if let IntValue(lv) = lv {
                         if let IntValue(rv) = rv {
-                            return Ok(UintValue(if lv == rv {1} else {0}));
+                            return Ok(Some(UintValue(if lv == rv {1} else {0})));
                         }
                     }
                     if let UintValue(lv) = lv {
                         if let UintValue(rv) = rv {
-                            return Ok(UintValue(if lv == rv {1} else {0}));
+                            return Ok(Some(UintValue(if lv == rv {1} else {0})));
                         }
                     }
                     if let StringValue(lv) = lv {
                         if let StringValue(rv) = rv {
-                            return Ok(UintValue(if lv == rv {1} else {0}));
+                            return Ok(Some(UintValue(if lv == rv {1} else {0})));
                         }
                     }
                     Err(())
@@ -307,25 +389,33 @@ pub fn expr_map(expr: &Expr, table: &Table, values: &Store<TableAnyValue>) -> Re
                 sqlparser::ast::BinaryOperator::NotEq => {
                     let lv = expr_map(left.as_ref(), table, values)?;
                     let rv = expr_map(right.as_ref(), table, values)?;
+                    if lv == None {
+                        return Ok(None);
+                    }
+                    if rv == None {
+                        return Ok(None);
+                    }
+                    let lv = lv.unwrap();
+                    let rv = rv.unwrap();
                     let (lv,rv) = type_fix(lv, rv, true);
                     if let FloatValue(lv) = lv {
                         if let FloatValue(rv) = rv {
-                            return Ok(UintValue(if lv != rv {1} else {0}));
+                            return Ok(Some(UintValue(if lv != rv {1} else {0})));
                         }
                     }
                     if let IntValue(lv) = lv {
                         if let IntValue(rv) = rv {
-                            return Ok(UintValue(if lv != rv {1} else {0}));
+                            return Ok(Some(UintValue(if lv != rv {1} else {0})));
                         }
                     }
                     if let UintValue(lv) = lv {
                         if let UintValue(rv) = rv {
-                            return Ok(UintValue(if lv != rv {1} else {0}));
+                            return Ok(Some(UintValue(if lv != rv {1} else {0})));
                         }
                     }
                     if let StringValue(lv) = lv {
                         if let StringValue(rv) = rv {
-                            return Ok(UintValue(if lv != rv {1} else {0}));
+                            return Ok(Some(UintValue(if lv != rv {1} else {0})));
                         }
                     }
                     Err(())
@@ -335,24 +425,24 @@ pub fn expr_map(expr: &Expr, table: &Table, values: &Store<TableAnyValue>) -> Re
                     if is_true_any(lv) {
                         let rv = expr_map(right.as_ref(), table, values)?;
                         if is_true_any(rv) {
-                            Ok(UintValue(1))
+                            Ok(Some(UintValue(1)))
                         } else {
-                            Ok(UintValue(0))
+                            Ok(Some(UintValue(0)))
                         }
                     } else {
-                        Ok(UintValue(0))
+                        Ok(Some(UintValue(0)))
                     }
                 },
                 sqlparser::ast::BinaryOperator::Or => {
                     let lv = expr_map(left.as_ref(), table, values)?;
                     if is_true_any(lv) {
-                        Ok(UintValue(1))
+                        Ok(Some(UintValue(1)))
                     } else {
                         let rv = expr_map(right.as_ref(), table, values)?;
                         if is_true_any(rv) {
-                            Ok(UintValue(1))
+                            Ok(Some(UintValue(1)))
                         } else {
-                            Ok(UintValue(0))
+                            Ok(Some(UintValue(0)))
                         }
                     }
                 },
@@ -361,16 +451,16 @@ pub fn expr_map(expr: &Expr, table: &Table, values: &Store<TableAnyValue>) -> Re
                     if is_true_any(lv) {
                         let rv = expr_map(right.as_ref(), table, values)?;
                         if is_true_any(rv) {
-                            Ok(UintValue(0))
+                            Ok(Some(UintValue(0)))
                         } else {
-                            Ok(UintValue(1))
+                            Ok(Some(UintValue(1)))
                         }
                     } else {
                         let rv = expr_map(right.as_ref(), table, values)?;
                         if is_true_any(rv) {
-                            Ok(UintValue(1))
+                            Ok(Some(UintValue(1)))
                         } else {
-                            Ok(UintValue(0))
+                            Ok(Some(UintValue(0)))
                         }
                     }
 
@@ -378,20 +468,28 @@ pub fn expr_map(expr: &Expr, table: &Table, values: &Store<TableAnyValue>) -> Re
                 sqlparser::ast::BinaryOperator::BitwiseOr => {
                     let lv = expr_map(left.as_ref(), table, values)?;
                     let rv = expr_map(right.as_ref(), table, values)?;
+                    if lv == None {
+                        return Ok(None);
+                    }
+                    if rv == None {
+                        return Ok(None);
+                    }
+                    let lv = lv.unwrap();
+                    let rv = rv.unwrap();
                     let (lv,rv) = type_fix(lv, rv, true);
                     if let FloatValue(lv) = lv {
                         if let FloatValue(rv) = rv {
-                            return Ok(IntValue(lv as i64 | rv as i64));
+                            return Ok(Some(IntValue(lv as i64 | rv as i64)));
                         }
                     }
                     if let IntValue(lv) = lv {
                         if let IntValue(rv) = rv {
-                            return Ok(IntValue(lv | rv));
+                            return Ok(Some(IntValue(lv | rv)));
                         }
                     }
                     if let UintValue(lv) = lv {
                         if let UintValue(rv) = rv {
-                            return Ok(UintValue(lv | rv));
+                            return Ok(Some(UintValue(lv | rv)));
                         }
                     }
                     Err(())
@@ -399,20 +497,28 @@ pub fn expr_map(expr: &Expr, table: &Table, values: &Store<TableAnyValue>) -> Re
                 sqlparser::ast::BinaryOperator::BitwiseAnd => {
                     let lv = expr_map(left.as_ref(), table, values)?;
                     let rv = expr_map(right.as_ref(), table, values)?;
+                    if lv == None {
+                        return Ok(None);
+                    }
+                    if rv == None {
+                        return Ok(None);
+                    }
+                    let lv = lv.unwrap();
+                    let rv = rv.unwrap();
                     let (lv,rv) = type_fix(lv, rv, true);
                     if let FloatValue(lv) = lv {
                         if let FloatValue(rv) = rv {
-                            return Ok(IntValue(lv as i64 & rv as i64));
+                            return Ok(Some(IntValue(lv as i64 & rv as i64)));
                         }
                     }
                     if let IntValue(lv) = lv {
                         if let IntValue(rv) = rv {
-                            return Ok(IntValue(lv & rv));
+                            return Ok(Some(IntValue(lv & rv)));
                         }
                     }
                     if let UintValue(lv) = lv {
                         if let UintValue(rv) = rv {
-                            return Ok(UintValue(lv & rv));
+                            return Ok(Some(UintValue(lv & rv)));
                         }
                     }
                     Err(())
@@ -420,20 +526,28 @@ pub fn expr_map(expr: &Expr, table: &Table, values: &Store<TableAnyValue>) -> Re
                 sqlparser::ast::BinaryOperator::BitwiseXor => {
                     let lv = expr_map(left.as_ref(), table, values)?;
                     let rv = expr_map(right.as_ref(), table, values)?;
+                    if lv == None {
+                        return Ok(None);
+                    }
+                    if rv == None {
+                        return Ok(None);
+                    }
+                    let lv = lv.unwrap();
+                    let rv = rv.unwrap();
                     let (lv,rv) = type_fix(lv, rv, true);
                     if let FloatValue(lv) = lv {
                         if let FloatValue(rv) = rv {
-                            return Ok(IntValue(lv as i64 ^ rv as i64));
+                            return Ok(Some(IntValue(lv as i64 ^ rv as i64)));
                         }
                     }
                     if let IntValue(lv) = lv {
                         if let IntValue(rv) = rv {
-                            return Ok(IntValue(lv ^ rv));
+                            return Ok(Some(IntValue(lv ^ rv)));
                         }
                     }
                     if let UintValue(lv) = lv {
                         if let UintValue(rv) = rv {
-                            return Ok(UintValue(lv ^ rv));
+                            return Ok(Some(UintValue(lv ^ rv)));
                         }
                     }
                     Err(())
@@ -449,13 +563,16 @@ pub fn expr_map(expr: &Expr, table: &Table, values: &Store<TableAnyValue>) -> Re
     }
 }
 
-pub fn is_true_any(a : TableAnyValue) -> bool{
+pub fn is_true_any(a : Option<TableAnyValue>) -> bool{
     match a {
-        IntValue(v) => v != 0,
-        UintValue(v) => v != 0,
-        FloatValue(v) => v != 0.0,
-        StringValue(s) => s != "0",
-    }
+        Some(a) => match a {
+            IntValue(v) => v != 0,
+            UintValue(v) => v != 0,
+            FloatValue(v) => v != 0.0,
+            StringValue(s) => s != "0",
+        },
+        None => false
+    } 
 }
 
 fn type_fix(a: TableAnyValue,b: TableAnyValue,r: bool) -> (TableAnyValue,TableAnyValue) {
