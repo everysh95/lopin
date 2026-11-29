@@ -137,6 +137,10 @@ impl RemoteDataBase {
         let db = self.db.read().await;
         db.select(table_name).await
     }
+    pub async fn select_table(&self, table_name: &str) -> Table {
+        let db = self.db.read().await;
+        db.select_table(table_name).await
+    }
     pub async fn insert(&self, table_name: &str, values: Store<Store<TableAnyValue>>) {
         let com = Command::Insert((table_name.to_string(), values.clone()));
         let mut db = self.db.write().await;

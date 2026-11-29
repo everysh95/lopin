@@ -33,6 +33,9 @@ impl DataBase {
     pub async fn select(&self,table_name: &str) -> Store<Store<TableAnyValue>> {
         (self.table_names.clone() & op_where(|n| &n == table_name) & self.tables.clone()).get_values()[0].read().await.view()
     }
+    pub async fn select_table(&self,table_name: &str) -> Table {
+        (self.table_names.clone() & op_where(|n| &n == table_name) & self.tables.clone()).get_values()[0].read().await.clone()
+    }
     pub async fn insert(&mut self,table_name: &str,values: Store<Store<TableAnyValue>>) {
         let tables = self.table_names.clone() & op_where(|n| &n == table_name) & self.tables.clone();
         let tables_value = tables.get_values();
