@@ -1,5 +1,4 @@
-use std::
-    ops::{BitAnd, BitOr, BitOrAssign, ShlAssign, }
+use std::{fmt::Display, ops::{BitAnd, BitOr, BitOrAssign, ShlAssign, }}
 ;
 
 use crate::{
@@ -147,6 +146,75 @@ impl Table {
     }
     pub fn get_id_by_name(&self, name: &str) -> Vec<usize> {
         (self.col_name.clone() & op_where(|n| &n == name)).get_ids()
+    }
+}
+
+impl Display for Table{
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let store = self.view();
+        let mut ids = store.get_ids();
+        ids.sort();
+        let mut texts = vec![];
+        let max_id = self.get_max_id();
+        let col_texts: Vec<_> = self.get_ids().iter().map(|id| self.get_name(*id).unwrap()).collect();
+        let mut max_len: Vec<_> = col_texts.iter().map(|r| r.len()).collect();
+        for id in ids {
+            let row = store.select(id).unwrap();
+            let ids = 1..(max_id + 1);
+            let row_texts: Vec<_> = ids.map(|id| {
+                let v = row.select(id.clone());
+                match v {
+                    None => "null".to_string(),
+                    Some(v) => {
+                        match v {
+                            TableAnyValue::IntValue(v) => v.to_string(),
+                            TableAnyValue::UintValue(v) => v.to_string(),
+                            TableAnyValue::FloatValue(v) => v.to_string(),
+                            TableAnyValue::StringValue(v) => format!(r#""{}""#,v),
+                        }
+                    }
+                }
+            }).collect();
+            max_len = (0..max_len.len()).map(|r| 
+                if max_len[r] < row_texts[r].len() {
+                    row_texts[r].len()
+                } else {
+                    max_len[r]
+                }
+            ).collect();
+            texts.push(row_texts);
+        }
+        let col_padded: Vec<_> = (0..col_texts.len()).map(|i| format!("{:<width$}", col_texts[i], width = max_len[i])).collect();
+        let col_sp: Vec<_> = (0..col_texts.len()).map(|i| format!(":{}", "-".repeat(max_len[i]-1))).collect();
+        let mut text_padded:Vec<Vec<String>> = vec![];
+        for text_unpad in texts {
+            let text_padded_r: Vec<_> = (0..text_unpad.len()).map(|i| format!("{:<width$}", text_unpad[i], width = max_len[i])).collect();
+            text_padded.push(text_padded_r);
+        }
+        f.write_fmt(format_args!("# {}\n", self.get_table_name()))?;
+        {
+            let row_text = format!("|{}|\n",col_padded.join("|"));
+            f.write_str(&row_text)?;
+        }
+        {
+            let row_text = format!("|{}|\n",col_sp.join("|"));
+            f.write_str(&row_text)?;
+        }
+        for row_texts in text_padded {
+            let row_text = format!("|{}|\n",row_texts.join("|"));
+            f.write_str(&row_text)?;
+        }
+        Ok(())
+    }
+}
+
+impl Display for Store<Table> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        for id in self.get_ids() {
+            let table = self.select(id).unwrap();
+            f.write_fmt(format_args!("{}", table))?;
+        }
+        Ok(())
     }
 }
 
