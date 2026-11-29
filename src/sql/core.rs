@@ -22,7 +22,7 @@ pub fn value_map(value: Value) -> Option<TableAnyValue> {
         Value::Boolean(s) => {
             return Some(UintValue(if s {1} else {0}));
         },
-        Value::Null => todo!(),
+        Value::Null => None,
         _ => None
     }
 }
