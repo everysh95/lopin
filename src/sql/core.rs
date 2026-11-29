@@ -1,6 +1,6 @@
 use std::cmp::Ordering::{self, Equal, Greater, Less};
 
-use sqlparser::ast::{DescribeAlias::Desc, Expr, OrderBySort, Value};
+use sqlparser::ast::{Expr, OrderBySort, Value};
 
 use crate::{IDListLike, Store, StoreLike, Table, TableAnyValue::{self, FloatValue, IntValue, StringValue, UintValue}};
 

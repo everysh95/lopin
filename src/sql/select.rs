@@ -1,8 +1,8 @@
-use std::{cmp::Ordering::Equal, sync::Arc};
+use std::sync::Arc;
 
-use sqlparser::ast::{Expr, OrderBy, OrderBySort::{self, Desc}, Query, Select, TableFactor, Value};
+use sqlparser::ast::{OrderBy, OrderBySort, Query, Select, TableFactor};
 
-use crate::{IDListLike, Store, Table, TableAnyValue::{self, StringValue}, op_fn, sql::core::{expr_map, expr_only_map, is_true_any}, store};
+use crate::{IDListLike, Store, Table, TableAnyValue, op_fn, sql::core::{expr_map, expr_only_map, is_true_any}, store};
 
 pub fn select_table_map(st: &Select) -> String{
     match st.from.first() {
@@ -84,7 +84,7 @@ pub fn select_col_name_map(st: &Select, table: &Table) -> Store<String> {
 pub fn select_lim_map(st: &Query) -> (Option<usize>,Option<usize>) {
     if let Some(limit_expr) = st.limit_clause.clone() {
         let _ = match limit_expr {
-            sqlparser::ast::LimitClause::LimitOffset { limit, offset, limit_by } => {
+            sqlparser::ast::LimitClause::LimitOffset { limit, offset, limit_by:_ } => {
                 let limit = limit.and_then(|exp| expr_only_map(&exp).ok().and_then(|p| p)).and_then(|p| match p {
                     TableAnyValue::FloatValue(v) => Some(v as usize),
                     TableAnyValue::IntValue(v) => Some(v as usize),

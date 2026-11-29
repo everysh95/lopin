@@ -1,4 +1,4 @@
-use std::{cmp::Ordering::{self, Equal, Greater, Less}, fmt::Display, ops::{BitAnd, BitOr, BitOrAssign, ShlAssign, }}
+use std::{fmt::Display, ops::{BitAnd, BitOr, BitOrAssign, ShlAssign, }}
 ;
 
 use crate::{
@@ -853,72 +853,3 @@ impl ShlAssign<Store<Store<TableAnyValue>>> for Table {
         }
     }
 }
-
-fn type_fix(a: TableAnyValue,b: TableAnyValue,r: bool) -> (TableAnyValue,TableAnyValue) {
-    match a {
-        FloatValue(a) => {
-            match b {
-                FloatValue(b) => (FloatValue(a),FloatValue(b)),
-                IntValue(b) => (FloatValue(a),FloatValue(b as f64)),
-                UintValue(b) => (FloatValue(a),FloatValue(b as f64)),
-                StringValue(b) => if r {
-                    type_fix(FloatValue(a), try_parse_any(b), false)
-                } else {
-                    (StringValue(a.to_string()),StringValue(b))
-                } ,
-            }
-        }
-        IntValue(a) => {
-            match b {
-                FloatValue(b) => (FloatValue(a as f64),FloatValue(b)),
-                IntValue(b) => (IntValue(a),IntValue(b)),
-                UintValue(b) => (IntValue(a),IntValue(b as i64)),
-                StringValue(b) => if r {
-                    type_fix(IntValue(a), try_parse_any(b), false)
-                } else {
-                    (StringValue(a.to_string()),StringValue(b))
-                } ,
-            }
-        },
-        UintValue(a) => {
-            match b {
-                FloatValue(b) => (FloatValue(a as f64),FloatValue(b)),
-                IntValue(b) => (IntValue(a as i64),IntValue(b)),
-                UintValue(b) => (UintValue(a),UintValue(b)),
-                StringValue(b) => if r {
-                    type_fix(UintValue(a), try_parse_any(b), false)
-                } else {
-                    (StringValue(a.to_string()),StringValue(b))
-                } ,
-            }
-        },
-        StringValue(a) => {
-            match b {
-                StringValue(b) => (StringValue(a),StringValue(b)),
-                _ => if r { type_fix(try_parse_any(a), b, false)
-                } else {
-                    match b {
-                        FloatValue(b) => (StringValue(a),StringValue(b.to_string())),
-                        IntValue(b) => (StringValue(a),StringValue(b.to_string())),
-                        UintValue(b) => (StringValue(a),StringValue(b.to_string())),
-                        _ => panic!()
-                    }
-                }
-            }
-        }
-    }
-}
-
-fn try_parse_any(s: String) -> TableAnyValue {
-    if let Ok(v) = s.parse() {
-        return UintValue(v);
-    }
-    if let Ok(v) = s.parse() {
-        return IntValue(v);
-    }
-    if let Ok(v) = s.parse() {
-        return FloatValue(v);
-    }
-    StringValue(s)
-}
-
