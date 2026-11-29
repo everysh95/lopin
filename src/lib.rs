@@ -7,6 +7,7 @@ mod core;
 pub mod json;
 pub mod remote;
 pub mod sql;
+pub mod util;
 
 pub use core::*;
 pub use sql::db;
