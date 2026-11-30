@@ -1,5 +1,5 @@
 
-use std::{sync::Arc};
+use std::{fmt::Display, sync::Arc};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{from_str, to_vec};
@@ -12,13 +12,13 @@ use crate::{DataBase, IDList, IDListLike, Store, StoreLike, Table, TableAnyValue
 #[derive(Debug, Clone)]
 pub struct RemoteDataBase {
     db: Arc<RwLock<DataBase>>,
-    link_target: Vec<String>,
+    link_target: Arc<RwLock<Vec<String>>>,
 }
 
 pub fn remote_database() -> RemoteDataBase {
     RemoteDataBase {
         db: Arc::new(RwLock::new(database())),
-        link_target: vec![]
+        link_target: Arc::new(RwLock::new(vec![]))
     }
 }
 
@@ -34,8 +34,9 @@ enum Command {
 
 
 impl RemoteDataBase {
-    pub fn add_link(&mut self,addr: &str) {
-        self.link_target.push(addr.to_string());
+    pub async  fn add_link(&self,addr: &str) {
+        let mut link_target = self.link_target.write().await;
+        link_target.push(addr.to_string());
     }
     pub async fn link_start(&self,lisen_addr: &str) -> JoinHandle<()>{
         let ldb = self.clone();
@@ -105,7 +106,8 @@ impl RemoteDataBase {
     async fn send_links(&self, com: Command) {
         let t = to_vec(&com).unwrap();
         let tl = t.len() as u64;
-        for addr in self.link_target.clone() {
+        let link_target = self.link_target.read().await;
+        for addr in link_target.clone() {
             if let Ok(mut socket) = TcpStream::connect(addr).await {
                 let _ = socket.write_u64(tl).await.unwrap();
                 let _ = socket.write_all(&t).await.unwrap();
@@ -158,5 +160,12 @@ impl RemoteDataBase {
         let mut db = self.db.write().await;
         db.dalete(table_name, ids).await;
         self.send_links(com).await;
+    }
+}
+
+impl Display for RemoteDataBase { 
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_fmt(format_args!("{}", self.db.try_read().unwrap().clone()))?;
+        Ok(())
     }
 }

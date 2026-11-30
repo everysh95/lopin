@@ -1,7 +1,7 @@
-use std::sync::Arc;
+use std::{fmt::Display, sync::Arc};
 use tokio::sync::RwLock;
 
-use crate::{IDListLike, Store, StoreLike, Table, TableAnyValue, core::store::IDList, op_where, store, table_name};
+use crate::{IDListLike, Store, StoreLike, Table, TableAnyValue, core::store::IDList, op_fn, op_where, store, table_name};
 
 
 #[derive(Debug,Clone)]
@@ -60,5 +60,13 @@ impl DataBase {
     }
     pub fn get_names(&self) -> Vec<String> {
         self.table_names.get_values()
+    }
+}
+
+impl Display for DataBase {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let tables = self.tables.clone() << op_fn(|rt: Arc<RwLock<Table>>| rt.try_read().unwrap().clone());
+        f.write_fmt(format_args!("{}", tables))?;
+        Ok(())
     }
 }
