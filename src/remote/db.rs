@@ -13,12 +13,12 @@ use tokio::{
 };
 
 use crate::{
-    database, remote::db::Command::CreateTable, DataBase, IDList, Store, Table, TableAnyValue,
+    DataBase, DataBaseLike, IDList, Store, Table, TableAnyValue, database,
 };
 
 #[derive(Debug, Clone)]
 pub struct RemoteDataBase {
-    db: Arc<RwLock<DataBase>>,
+    db: DataBase,
     link_target: Arc<RwLock<Vec<Arc<RwLock<OwnedWriteHalf>>>>>,
     link_jobs: Arc<RwLock<Vec<JoinHandle<()>>>>,
     link_start_job: Arc<RwLock<Option<JoinHandle<()>>>>,
@@ -29,7 +29,7 @@ pub struct RemoteDataBase {
 pub fn remote_database() -> RemoteDataBase {
     let (sender, receiver) = mpsc::channel::<()>(5);
     RemoteDataBase {
-        db: Arc::new(RwLock::new(database())),
+        db: database(),
         link_target: Arc::new(RwLock::new(vec![])),
         link_jobs: Arc::new(RwLock::new(vec![])),
         link_start_job: Arc::new(RwLock::new(None)),
@@ -153,36 +153,30 @@ impl RemoteDataBase {
                                 }
                             }
                             Command::Init => {
-                                let db = self.db.read().await;
-                                for table_name in db.get_names() {
+                                for table_name in self.db.get_names().await {
                                     let table = self.select_table(&table_name).await;
-                                    self.send_link(&rec_addr, CreateTable(table)).await;
+                                    self.send_link(&rec_addr, Command::CreateTable(table)).await;
                                 }
                                 self.send_link(&rec_addr, Command::Ack).await;
                             }
                             Command::CreateTable(table) => {
-                                let mut db = self.db.write().await;
-                                db.create_table(table);
+                                self.db.create_table(table).await;
                                 self.send_link(&rec_addr, Command::Ack).await;
                             }
                             Command::DeleteTable(table_name) => {
-                                let mut db = self.db.write().await;
-                                db.delete_table(&table_name).await;
+                                self.db.delete_table(&table_name).await;
                                 self.send_link(&rec_addr, Command::Ack).await;
                             }
                             Command::Insert((table_name, values)) => {
-                                let mut db = self.db.write().await;
-                                db.insert(&table_name, values).await;
+                                self.db.insert(&table_name, values).await;
                                 self.send_link(&rec_addr, Command::Ack).await;
                             }
                             Command::Update((table_name, values)) => {
-                                let mut db = self.db.write().await;
-                                db.update(&table_name, values).await;
+                                self.db.update(&table_name, values).await;
                                 self.send_link(&rec_addr, Command::Ack).await;
                             }
                             Command::Delete((table_name, ids)) => {
-                                let mut db = self.db.write().await;
-                                db.dalete(&table_name, ids).await;
+                                self.db.dalete(&table_name, ids).await;
                                 self.send_link(&rec_addr, Command::Ack).await;
                             }
                         }
@@ -225,53 +219,48 @@ impl RemoteDataBase {
             }
         }
     }
-    pub async fn get_names(&self) -> Vec<String> {
-        let db = self.db.read().await;
-        db.get_names()
+}
+
+impl DataBaseLike for RemoteDataBase {
+    async fn get_names(&self) -> Vec<String> {
+        self.db.get_names().await
     }
-    pub async fn create_table(&self, table: Table) {
+    async fn create_table(&self, table: Table) {
         let com = Command::CreateTable(table.clone());
-        let mut db = self.db.write().await;
-        db.create_table(table);
+        self.db.create_table(table).await;
         self.send_links(com).await;
     }
-    pub async fn delete_table(&self, table_name: &str) {
+    async fn delete_table(&self, table_name: &str) {
         let com = Command::DeleteTable(table_name.to_string());
-        let mut db = self.db.write().await;
-        db.delete_table(table_name).await;
+        self.db.delete_table(table_name).await;
         self.send_links(com).await;
     }
-    pub async fn select(&self, table_name: &str) -> Store<Store<TableAnyValue>> {
-        let db = self.db.read().await;
-        db.select(table_name).await
+    async fn select(&self, table_name: &str) -> Store<Store<TableAnyValue>> {
+        self.db.select(table_name).await
     }
-    pub async fn select_table(&self, table_name: &str) -> Table {
-        let db = self.db.read().await;
-        db.select_table(table_name).await
+    async fn select_table(&self, table_name: &str) -> Table {
+        self.db.select_table(table_name).await
     }
-    pub async fn insert(&self, table_name: &str, values: Store<Store<TableAnyValue>>) {
+    async fn insert(&self, table_name: &str, values: Store<Store<TableAnyValue>>) {
         let com = Command::Insert((table_name.to_string(), values.clone()));
-        let mut db = self.db.write().await;
-        db.insert(table_name, values).await;
+        self.db.insert(table_name, values).await;
         self.send_links(com).await;
     }
-    pub async fn update(&self, table_name: &str, values: Store<Store<TableAnyValue>>) {
+    async fn update(&self, table_name: &str, values: Store<Store<TableAnyValue>>) {
         let com = Command::Update((table_name.to_string(), values.clone()));
-        let mut db = self.db.write().await;
-        db.update(table_name, values).await;
+        self.db.update(table_name, values).await;
         self.send_links(com).await;
     }
-    pub async fn dalete(&self, table_name: &str, ids: IDList) {
+    async fn dalete(&self, table_name: &str, ids: IDList) {
         let com = Command::Delete((table_name.to_string(), ids.clone()));
-        let mut db = self.db.write().await;
-        db.dalete(table_name, ids).await;
+        self.db.dalete(table_name, ids).await;
         self.send_links(com).await;
     }
 }
 
 impl Display for RemoteDataBase {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_fmt(format_args!("{}", self.db.try_read().unwrap().clone()))?;
+        f.write_fmt(format_args!("{}", self.db))?;
         Ok(())
     }
 }
