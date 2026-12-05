@@ -102,24 +102,24 @@ async fn link_handler(
 }
 
 async fn ct_hander(State(state): State<HttpDataBase>, Json(table): Json<Table>) {
-    wrap_result_hander(state.db.create_table(table).await);
+    wrap_result_hander(state.create_table(table).await);
 }
 async fn dt_hander(State(state): State<HttpDataBase>, Path(table_name): Path<String>) {
-    wrap_result_hander(state.db.delete_table(&table_name).await);
+    wrap_result_hander(state.delete_table(&table_name).await);
 }
 async fn insert_hander(
     State(state): State<HttpDataBase>,
     Path(table_name): Path<String>,
     Json(values): Json<Store<Store<TableAnyValue>>>,
 ) {
-    wrap_result_hander(state.db.insert(&table_name, values).await);
+    wrap_result_hander(state.insert(&table_name, values).await);
 }
 async fn update_hander(
     State(state): State<HttpDataBase>,
     Path(table_name): Path<String>,
     Json(values): Json<Store<Store<TableAnyValue>>>,
 ) {
-    wrap_result_hander(state.db.update(&table_name, values).await);
+    wrap_result_hander(state.update(&table_name, values).await);
 }
 async fn delete_hander(
     State(state): State<HttpDataBase>,
@@ -127,7 +127,7 @@ async fn delete_hander(
     Path(id): Path<usize>,
 ) {
     let s = store() | (id, ());
-    wrap_result_hander(state.db.dalete(&table_name, s.clone() & s).await);
+    wrap_result_hander(state.dalete(&table_name, s.clone() & s).await);
 }
 
 impl HttpDataBase {
@@ -318,13 +318,13 @@ impl HttpDataBase {
     async fn recieve_ws(&self, com: Command) -> DBResult {
         match com {
             Command::Update((t, d)) => {
-                self.update(&t, d).await?;
+                self.db.update(&t, d).await?;
             }
             Command::DeleteTable(t) => {
-                self.delete_table(&t).await?;
+                self.db.delete_table(&t).await?;
             }
             Command::Delete((t, d)) => {
-                self.dalete(&t, d).await?;
+                self.db.dalete(&t, d).await?;
             }
             Command::Init => {
                 // no operation
@@ -333,10 +333,10 @@ impl HttpDataBase {
                 // no operation
             }
             Command::CreateTable(d) => {
-                self.create_table(d).await?;
+                self.db.create_table(d).await?;
             }
             Command::Insert((t, d)) => {
-                self.update(&t, d).await?;
+                self.db.update(&t, d).await?;
             }
         }
         Ok(())

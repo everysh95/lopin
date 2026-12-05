@@ -22,9 +22,6 @@ async fn it_works_01() {
 
   db.link_stop().await;
   db2.link_stop().await;
-  
-  println!("db\n{}",db);
-  println!("db2\n{}",db2);
 
   assert_eq!(format!("{:?}",db.select("test01").await),format!("{:?}",db2.select("test01").await));
   assert_eq!(format!("{:?}",db.select("test02").await),format!("{:?}",db2.select("test02").await));
