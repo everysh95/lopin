@@ -15,7 +15,7 @@ async fn it_works_01() {
             update test01 set col01 = 1;
             select * from test01 where col01 = 1;
         ",
-    ).await;
+    ).await.unwrap();
     println!("{}",result);
 }
 
@@ -35,13 +35,14 @@ async fn it_works_02() {
             update test01 set col01 = 1;
             select * from test01 where col01 = 1;
         ",
-    ).await;
+    ).await.unwrap();
     println!("{}",result);
 }
 
 #[tokio::test]
 async fn it_works_03() {
-    let db = http_database("http://[::1]:8003");
+    let db = http_database();
+    db.dummy_link().await;
     let result = run_sql(
         &db,
         "
@@ -55,6 +56,6 @@ async fn it_works_03() {
             update test01 set col01 = 1;
             select * from test01 where col01 = 1;
         ",
-    ).await;
+    ).await.unwrap();
     println!("{}",result);
 }

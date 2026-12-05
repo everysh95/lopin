@@ -9,14 +9,14 @@ async fn it_works_01() {
   let t1 = table("test") | col_float("test01") | col_int("test02") | col_str("test03");
   let t2 = table("test2") | col_float("test01") | col_int("test02") | col_str("test03");
   let db = database();
-  db.create_table(t1).await;
-  db.create_table(t2).await;
+  db.create_table(t1).await.unwrap();
+  db.create_table(t2).await.unwrap();
   let mut tx = db.select("test").await;
   tx |= store() | 15.0f64 | 17i64 | "32";
   let mut tx2 = db.select("test2").await;
   tx2 |= store() | 16.0f64 | 18i64 | "32";
-  db.insert("test",tx).await;
-  db.insert("test2",tx2).await;
+  db.insert("test",tx).await.unwrap();
+  db.insert("test2",tx2).await.unwrap();
   let rtx = db.select("test").await;
   let rtx2 = db.select("test2").await;
   assert_ne!(to_string(&rtx).unwrap(),to_string(&rtx2).unwrap());

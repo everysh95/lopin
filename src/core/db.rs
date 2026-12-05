@@ -1,16 +1,49 @@
-use std::{fmt::Display, sync::Arc};
+use std::{fmt::{Debug, Display}, sync::Arc};
 use tokio::sync::RwLock;
 
 use crate::{IDListLike, Store, StoreLike, Table, TableAnyValue, core::store::IDList, op_fn, op_where, store, table_name};
 
+#[derive(Debug)]
+pub struct DataBaseError {
+    msg: String
+}
+
+pub type DBResult = Result<(),DataBaseError>;
+
+pub fn db_error(msg: String) -> DBResult {
+    Err(DataBaseError { msg })
+}
+
+pub fn wrap_result<R,T: Display>(r : Result<R,T>) -> Result<R,DataBaseError> {
+    match r {
+        Ok(r) => Ok(r),
+        Err(err) => Err(DataBaseError{msg: format!("{}",err)})
+    }
+}
+
+pub fn wrap_result_debug<R,T: Debug>(r : Result<R,T>) -> Result<R,DataBaseError> {
+    match r {
+        Ok(r) => Ok(r),
+        Err(err) => Err(DataBaseError{msg: format!("{:?}",err)})
+    }
+}
+
+impl DataBaseError {
+    pub fn get_msg(&self) -> String {
+        self.msg.clone()
+    }
+}
+
+
+
 pub trait DataBaseLike {
-    fn create_table(&self,table: Table) -> impl std::future::Future<Output = ()> + Send;
-    fn delete_table(&self,table_name: &str) -> impl std::future::Future<Output = ()> + Send;
+    fn create_table(&self,table: Table) -> impl std::future::Future<Output = DBResult> + Send;
+    fn delete_table(&self,table_name: &str) -> impl std::future::Future<Output = DBResult> + Send;
     fn select(&self,table_name: &str) -> impl std::future::Future<Output = Store<Store<TableAnyValue>>> + Send;
     fn select_table(&self,table_name: &str) -> impl std::future::Future<Output = Table> + Send;
-    fn insert(&self,table_name: &str,values: Store<Store<TableAnyValue>>) -> impl std::future::Future<Output = ()> + Send;
-    fn update(&self,table_name: &str,values: Store<Store<TableAnyValue>>) -> impl std::future::Future<Output = ()> + Send;
-    fn dalete(&self,table_name: &str,ids: IDList) -> impl std::future::Future<Output = ()> + Send;
+    fn insert(&self,table_name: &str,values: Store<Store<TableAnyValue>>) -> impl std::future::Future<Output = DBResult> + Send;
+    fn update(&self,table_name: &str,values: Store<Store<TableAnyValue>>) -> impl std::future::Future<Output = DBResult> + Send;
+    fn dalete(&self,table_name: &str,ids: IDList) -> impl std::future::Future<Output = DBResult> + Send;
     fn get_names(&self) -> impl std::future::Future<Output = Vec<String>> + Send;
 }
 
@@ -25,7 +58,7 @@ pub fn database() -> DataBase {
 }
 
 impl DataBaseLike for DataBase {
-    async fn create_table(&self,table: Table) {
+    async fn create_table(&self,table: Table) -> DBResult{
         let name = table.clone() & table_name();
         let mut tables = self.tables.write().await;
         let mut table_names = self.table_names.write().await;
@@ -34,8 +67,9 @@ impl DataBaseLike for DataBase {
             table_names.insert(id, name);
             tables.insert(id, Arc::new(RwLock::new(table)));
         }
+        Ok(())
     }
-    async fn delete_table(&self,table_name: &str) {
+    async fn delete_table(&self,table_name: &str) -> DBResult{
         let mut tables = self.tables.write().await;
         let mut table_names = self.table_names.write().await;
         let ids = table_names.clone() & op_where(|n| &n == table_name);
@@ -43,6 +77,7 @@ impl DataBaseLike for DataBase {
             table_names.delete(id);
             tables.delete(id);
         }
+        Ok(())
     }
     async fn select(&self,table_name: &str) -> Store<Store<TableAnyValue>> {
         (self.table_names.read().await.clone() & op_where(|n| &n == table_name) & self.tables.read().await.clone()).get_values()[0].read().await.view()
@@ -50,7 +85,7 @@ impl DataBaseLike for DataBase {
     async fn select_table(&self,table_name: &str) -> Table {
         (self.table_names.read().await.clone() & op_where(|n| &n == table_name) & self.tables.read().await.clone()).get_values()[0].read().await.clone()
     }
-    async fn insert(&self,table_name: &str,values: Store<Store<TableAnyValue>>) {
+    async fn insert(&self,table_name: &str,values: Store<Store<TableAnyValue>>) -> DBResult{
         let tables = self.tables.read().await;
         let table_names = self.table_names.read().await;
         let tables = table_names.clone() & op_where(|n| &n == table_name) & tables.clone();
@@ -59,16 +94,18 @@ impl DataBaseLike for DataBase {
         for v in values.get_values() {
             *t |= v;
         }
+        Ok(())
     }
-    async fn update(&self,table_name: &str,values: Store<Store<TableAnyValue>>) {
+    async fn update(&self,table_name: &str,values: Store<Store<TableAnyValue>>) -> DBResult{
         let tables = self.tables.read().await;
         let table_names = self.table_names.read().await;
         let tables = table_names.clone() & op_where(|n| &n == table_name) & tables.clone();
         let tables_value = tables.get_values();
         let mut t = tables_value[0].write().await;
         *t <<= values;
+        Ok(())
     }
-    async fn dalete(&self,table_name: &str,ids: IDList) {
+    async fn dalete(&self,table_name: &str,ids: IDList) -> DBResult{
         let tables = self.tables.read().await;
         let table_names = self.table_names.read().await;
         let tables = table_names.clone() & op_where(|n| &n == table_name) & tables.clone();
@@ -77,6 +114,7 @@ impl DataBaseLike for DataBase {
         for id in ids.get_ids() {
             t.delete(id);
         }
+        Ok(())
     }
     async fn get_names(&self) -> Vec<String> {
         self.table_names.read().await.get_values()

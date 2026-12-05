@@ -8,17 +8,17 @@ async fn it_works_01() {
 
   let db2 = remote_database();
   db2.link_start("[::]:11000").await;
-  db2.init("[::1]:10000").await;
+  db2.init("[::1]:10000").await.unwrap();
 
   let t1 = table("test01") | col_float("test01") | col_int("test02") | col_str("test03");
   let t2 = table("test02") | col_float("test01") | col_int("test02") | col_str("test03");
   let t11 = table("test11") | col_float("test01") | col_int("test02") | col_str("test03");
   let t12 = table("test12") | col_float("test01") | col_int("test02") | col_str("test03");
 
-  db.create_table(t1).await;
-  db.create_table(t2).await;
-  db2.create_table(t11).await;
-  db2.create_table(t12).await;
+  db.create_table(t1).await.unwrap();
+  db.create_table(t2).await.unwrap();
+  db2.create_table(t11).await.unwrap();
+  db2.create_table(t12).await.unwrap();
 
   db.link_stop().await;
   db2.link_stop().await;

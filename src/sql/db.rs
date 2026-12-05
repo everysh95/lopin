@@ -5,8 +5,7 @@ use sqlparser::{
 };
 
 use crate::{
-    col_float, col_int, col_str, col_uint, normize_values, op_fn, op_set, op_where,
-    sql::{
+    DataBaseError, DataBaseLike, IDListLike, Store, StoreLike, Table, TableAnyValue::{self, FloatValue, IntValue, StringValue, UintValue}, col_float, col_int, col_str, col_uint, db_error, normize_values, op_fn, op_set, op_where, sql::{
         create_table::create_table_map,
         delete::{delete_table_map, delete_where_map},
         insert::{insert_table_map, insert_values_map},
@@ -15,30 +14,28 @@ use crate::{
             select_table_map, select_where_map,
         },
         update::{update_set_map, update_table_map, update_where_map},
-    },
-    store, DataBaseLike, IDListLike, Store, StoreLike, Table,
-    TableAnyValue::{self, FloatValue, IntValue, StringValue, UintValue},
+    }, store,
 };
 
-pub async fn run_sql<DB: DataBaseLike>(db: &DB, sql: &str) -> Store<Table> {
+pub async fn run_sql<DB: DataBaseLike>(db: &DB, sql: &str) -> Result<Store<Table>,DataBaseError> {
     let dialect = GenericDialect {};
     let statement_res = Parser::parse_sql(&dialect, sql);
     let mut res_list: Store<Table> = store();
     match statement_res {
         Err(err) => {
-            println!("error:{}", err);
+            db_error(format!("{}",err))?;
         }
         Ok(statement_list) => {
             for statement in statement_list {
                 match statement {
                     Statement::CreateTable(st) => {
-                        db.create_table(create_table_map(st)).await;
+                        db.create_table(create_table_map(st)).await?;
                     }
                     Statement::Insert(st) => {
                         let table_name = insert_table_map(&st);
                         let table = db.select_table(&table_name).await;
                         let values = normize_values(&table, insert_values_map(&st));
-                        db.insert(&table_name, values).await;
+                        db.insert(&table_name, values).await?;
                     }
                     Statement::Update(st) => {
                         let table_name = update_table_map(&st);
@@ -49,7 +46,7 @@ pub async fn run_sql<DB: DataBaseLike>(db: &DB, sql: &str) -> Store<Table> {
 
                         let row = update_set_map(&st, &table);
                         let values = rdata_where & table.view() << op_set(|_| row.clone());
-                        db.update(&table_name, values).await;
+                        db.update(&table_name, values).await?;
                     }
                     Statement::Delete(st) => {
                         let table_name = delete_table_map(&st);
@@ -58,7 +55,7 @@ pub async fn run_sql<DB: DataBaseLike>(db: &DB, sql: &str) -> Store<Table> {
 
                         let op = delete_where_map(&st, &table);
                         let ids = table.view() & op_where(|d| op(d));
-                        db.dalete(&table_name, ids).await;
+                        db.dalete(&table_name, ids).await?;
                     }
                     Statement::Drop {
                         object_type,
@@ -69,7 +66,7 @@ pub async fn run_sql<DB: DataBaseLike>(db: &DB, sql: &str) -> Store<Table> {
                         if object_type == ObjectType::Table {
                             for table_name_obj in names {
                                 let table_name = table_name_obj.to_string();
-                                db.delete_table(&table_name).await;
+                                db.delete_table(&table_name).await?;
                             }
                         }
                     }
@@ -161,5 +158,5 @@ pub async fn run_sql<DB: DataBaseLike>(db: &DB, sql: &str) -> Store<Table> {
             }
         }
     }
-    res_list
+    Ok(res_list)
 }
