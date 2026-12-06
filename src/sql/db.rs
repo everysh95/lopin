@@ -29,13 +29,13 @@ pub async fn run_sql<DB: DataBaseLike>(db: &DB, sql: &str) -> Result<Store<Table
             }
             Statement::Insert(st) => {
                 let table_name = insert_table_map(&st);
-                let table = db.select_table(&table_name).await;
+                let table = db.select_table(&table_name).await?;
                 let values = normize_values(&table, insert_values_map(&st));
                 db.insert(&table_name, values).await?;
             }
             Statement::Update(st) => {
                 let table_name = update_table_map(&st);
-                let table = db.select_table(&table_name).await;
+                let table = db.select_table(&table_name).await?;
 
                 let op = update_where_map(&st, &table);
                 let rdata_where = table.view() & op_where(|d| op(d));
@@ -47,7 +47,7 @@ pub async fn run_sql<DB: DataBaseLike>(db: &DB, sql: &str) -> Result<Store<Table
             Statement::Delete(st) => {
                 let table_name = delete_table_map(&st);
 
-                let table = db.select_table(&table_name).await;
+                let table = db.select_table(&table_name).await?;
 
                 let op = delete_where_map(&st, &table);
                 let ids = table.view() & op_where(|d| op(d));
@@ -69,7 +69,7 @@ pub async fn run_sql<DB: DataBaseLike>(db: &DB, sql: &str) -> Result<Store<Table
             Statement::Query(q) => {
                 if let SetExpr::Select(st) = *q.clone().body {
                     let table_name = select_table_map(st.as_ref());
-                    let table = db.select_table(&table_name).await;
+                    let table = db.select_table(&table_name).await?;
 
                     let op = select_where_map(&st, &table);
                     let ids = table.view() & op_where(|d| op(d));

@@ -13,7 +13,7 @@ use tokio::{
 };
 
 use crate::{
-    DBResult, DataBase, DataBaseLike, IDList, Store, Table, TableAnyValue, database, db_error, wrap_result,
+    DBResult, DataBase, DataBaseLike, IDList, Store, Table, TableAnyValue, TableResult, database, db_error, wrap_result,
 };
 
 #[derive(Debug, Clone)]
@@ -156,7 +156,7 @@ impl RemoteDataBase {
                     }
                     Command::Init => {
                         for table_name in self.db.get_names().await {
-                            let table = self.select_table(&table_name).await;
+                            let table = self.select_table(&table_name).await.unwrap();
                             self.send_link(&rec_addr, Command::CreateTable(table)).await?;
                         }
                         self.send_link(&rec_addr, Command::Ack).await?;
@@ -240,10 +240,7 @@ impl DataBaseLike for RemoteDataBase {
         self.send_links(com).await?;
         Ok(())
     }
-    async fn select(&self, table_name: &str) -> Store<Store<TableAnyValue>> {
-        self.db.select(table_name).await
-    }
-    async fn select_table(&self, table_name: &str) -> Table {
+    async fn select_table(&self, table_name: &str) -> TableResult {
         self.db.select_table(table_name).await
     }
     async fn insert(&self, table_name: &str, values: Store<Store<TableAnyValue>>) -> DBResult {

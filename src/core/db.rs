@@ -9,9 +9,14 @@ pub struct DataBaseError {
 }
 
 pub type DBResult = Result<(),DataBaseError>;
+pub type TableResult = Result<Table,DataBaseError>;
 
 pub fn db_error(msg: String) -> DBResult {
     Err(DataBaseError { msg })
+}
+
+pub fn create_db_error(msg: String) -> DataBaseError {
+    DataBaseError { msg }
 }
 
 pub fn wrap_result<R,T: Display>(r : Result<R,T>) -> Result<R,DataBaseError> {
@@ -34,13 +39,16 @@ impl DataBaseError {
     }
 }
 
-
+impl Display for DataBaseError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.get_msg())
+    }
+}
 
 pub trait DataBaseLike {
     fn create_table(&self,table: Table) -> impl std::future::Future<Output = DBResult> + Send;
     fn delete_table(&self,table_name: &str) -> impl std::future::Future<Output = DBResult> + Send;
-    fn select(&self,table_name: &str) -> impl std::future::Future<Output = Store<Store<TableAnyValue>>> + Send;
-    fn select_table(&self,table_name: &str) -> impl std::future::Future<Output = Table> + Send;
+    fn select_table(&self,table_name: &str) -> impl std::future::Future<Output = TableResult> + Send;
     fn insert(&self,table_name: &str,values: Store<Store<TableAnyValue>>) -> impl std::future::Future<Output = DBResult> + Send;
     fn update(&self,table_name: &str,values: Store<Store<TableAnyValue>>) -> impl std::future::Future<Output = DBResult> + Send;
     fn dalete(&self,table_name: &str,ids: IDList) -> impl std::future::Future<Output = DBResult> + Send;
@@ -79,11 +87,16 @@ impl DataBaseLike for DataBase {
         }
         Ok(())
     }
-    async fn select(&self,table_name: &str) -> Store<Store<TableAnyValue>> {
-        (self.table_names.read().await.clone() & op_where(|n| &n == table_name) & self.tables.read().await.clone()).get_values()[0].read().await.view()
-    }
-    async fn select_table(&self,table_name: &str) -> Table {
-        (self.table_names.read().await.clone() & op_where(|n| &n == table_name) & self.tables.read().await.clone()).get_values()[0].read().await.clone()
+    async fn select_table(&self,table_name: &str) -> TableResult{
+        match (self.table_names.read().await.clone() & op_where(|n| &n == table_name) & self.tables.read().await.clone()).get_values().get(0)
+        {
+            Some(r) => {
+                Ok(r.read().await.clone())
+            },
+            None => {
+                Err(create_db_error(format!("table {} not found",table_name)))
+            }
+        }
     }
     async fn insert(&self,table_name: &str,values: Store<Store<TableAnyValue>>) -> DBResult{
         let tables = self.tables.read().await;

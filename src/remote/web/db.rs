@@ -12,43 +12,35 @@ use futures_util::{SinkExt, TryStreamExt};
 use reqwest::ClientBuilder;
 use reqwest_websocket::Upgrade;
 use serde::{Deserialize, Serialize};
+use serde_json::to_string;
 use tokio::{
     net::TcpListener, sync::{RwLock, broadcast::Sender, oneshot}, task::JoinHandle,
 };
 
 use crate::{
-    DBResult, DataBase, DataBaseLike, IDList, IDListLike, Store, StoreLike, Table, TableAnyValue, database, db_error, store, wrap_result, wrap_result_debug,
+    DBResult, DataBase, DataBaseLike, IDList, IDListLike, Store, StoreLike, Table, TableAnyValue, TableResult, database, db_error, store, wrap_result, wrap_result_debug,
 };
 
-#[derive(Debug)]
+#[derive(Debug,Clone)]
 pub struct HttpDataBase {
     db: DataBase,
     link_start_job: Arc<RwLock<Option<JoinHandle<()>>>>,
     link_jobs: Arc<RwLock<Vec<JoinHandle<DBResult>>>>,
     ws_jobs: Arc<RwLock<Vec<JoinHandle<DBResult>>>>,
     ws_sender: Sender<Command>,
-}
-
-impl Clone for HttpDataBase {
-    fn clone(&self) -> Self {
-        HttpDataBase {
-            db: self.db.clone(),
-            link_start_job: self.link_start_job.clone(),
-            link_jobs: self.link_jobs.clone(),
-            ws_jobs: self.ws_jobs.clone(),
-            ws_sender: self.ws_sender.clone(),
-        }
-    }
+    rec_sender: Sender<Command>,
 }
 
 pub fn http_database() -> HttpDataBase {
     let (ws_sender, _) = tokio::sync::broadcast::channel::<Command>(5);
+    let (rec_sender, _) = tokio::sync::broadcast::channel::<Command>(5);
     HttpDataBase {
         db: database(),
         link_jobs: Arc::new(RwLock::new(vec![])),
         ws_jobs: Arc::new(RwLock::new(vec![])),
         link_start_job: Arc::new(RwLock::new(None)),
         ws_sender,
+        rec_sender
     }
 }
 
@@ -84,7 +76,7 @@ fn wrap_result_hander(result: DBResult) {
 async fn init_handler(State(state): State<HttpDataBase>) -> Json<Store<Table>> {
     let mut tables = store();
     for table_name in state.db.get_names().await {
-        let table = state.select_table(&table_name).await;
+        let table = state.select_table(&table_name).await.ok();
         tables |= table;
     }
     Json(tables)
@@ -141,6 +133,7 @@ impl HttpDataBase {
                     if com.is_close() {
                         return Ok(());
                     }
+                    wrap_result(ldb.recieve_ws(com).await)?;
                 }
             });
             task_r.await.unwrap();
@@ -217,7 +210,7 @@ impl HttpDataBase {
         self.send_link(link_origin, &Command::Init).await?;
         Ok(())
     }
-    pub async fn link_start(&self, lisen_addr: &str) {
+    pub async fn link_start(&self, lisen_addr: &str) -> DBResult {
         {
             let rlsj = self.link_start_job.read().await;
             if let Some(lsj) = rlsj.as_ref() {
@@ -225,7 +218,7 @@ impl HttpDataBase {
             }
         }
         let laddr = lisen_addr.to_string();
-        let listener = TcpListener::bind(&laddr).await.unwrap();
+        let listener = wrap_result(TcpListener::bind(&laddr).await)?;
         let app_router = Router::new()
             .route("/link", any(link_handler))
             .route("/init", get(init_handler))
@@ -247,6 +240,7 @@ impl HttpDataBase {
             *rlsj = Some(job);
         }
         self.dummy_link().await;
+        Ok(())
     }
     pub async fn link_wait(&self) -> DBResult {
         {
@@ -275,7 +269,7 @@ impl HttpDataBase {
             }
             *rlsj = None;
         }
-        self.send_links(&Command::Close).await?;
+        self.send_links_no_wait(&Command::Close).await?;
         let mut errors = vec![];
         {
             let mut jobs = self.link_jobs.write().await;
@@ -316,7 +310,7 @@ impl HttpDataBase {
         }
     }
     async fn recieve_ws(&self, com: Command) -> DBResult {
-        match com {
+        match com.clone() {
             Command::Update((t, d)) => {
                 self.db.update(&t, d).await?;
             }
@@ -339,11 +333,38 @@ impl HttpDataBase {
                 self.db.insert(&t, d).await?;
             }
         }
+        if self.rec_sender.receiver_count() > 0 {
+            wrap_result_debug(self.rec_sender.send(com.clone()))?;
+        }
         Ok(())
     }
     async fn send_links(&self, com: &Command) -> DBResult {
+        let waiter = self.wait_command(com);
+        let _ = wrap_result(self.ws_sender.send(com.clone()))?;
+        (wrap_result(waiter.await)?)?;
+        Ok(())
+    }
+    async fn send_links_no_wait(&self, com: &Command) -> DBResult {
         let _ = wrap_result(self.ws_sender.send(com.clone()))?;
         Ok(())
+    }
+    fn wait_command(&self,com:&Command) -> JoinHandle<DBResult> {
+        let com = com.clone();
+        let mut rec = self.rec_sender.subscribe();
+        let job = tokio::spawn(async move {
+            let com_text = wrap_result(to_string(&com))?;
+            let mut rcom = wrap_result(rec.recv().await)?;
+            let mut rcom_text = wrap_result(to_string(&rcom))?;
+            while com_text != rcom_text {
+                rcom = wrap_result(rec.recv().await)?;
+                if rcom.is_close() {
+                    return db_error(format!("after closed send command:{:?}",&com));
+                }
+                rcom_text = wrap_result(to_string(&rcom))?;
+            }
+            Ok(())
+        });
+        job
     }
     async fn send_link(&self, origin: &str, com: &Command) -> DBResult {
         let client = wrap_result(ClientBuilder::new().build())?;
@@ -414,37 +435,34 @@ impl DataBaseLike for HttpDataBase {
     }
     async fn create_table(&self, table: Table) -> DBResult {
         let com = Command::CreateTable(table.clone());
-        self.db.create_table(table).await?;
+        // self.db.create_table(table).await?;
         self.send_links(&com).await?;
         Ok(())
     }
     async fn delete_table(&self, table_name: &str) -> DBResult {
         let com = Command::DeleteTable(table_name.to_string());
-        self.db.delete_table(table_name).await?;
+        // self.db.delete_table(table_name).await?;
         self.send_links(&com).await?;
         Ok(())
     }
-    async fn select(&self, table_name: &str) -> Store<Store<TableAnyValue>> {
-        self.db.select(table_name).await
-    }
-    async fn select_table(&self, table_name: &str) -> Table {
+    async fn select_table(&self,table_name: &str) -> TableResult{
         self.db.select_table(table_name).await
     }
     async fn insert(&self, table_name: &str, values: Store<Store<TableAnyValue>>) -> DBResult {
         let com = Command::Insert((table_name.to_string(), values.clone()));
-        self.db.insert(table_name, values).await?;
+        // self.db.insert(table_name, values).await?;
         self.send_links(&com).await?;
         Ok(())
     }
     async fn update(&self, table_name: &str, values: Store<Store<TableAnyValue>>) -> DBResult {
         let com = Command::Update((table_name.to_string(), values.clone()));
-        self.db.update(table_name, values).await?;
+        // self.db.update(table_name, values).await?;
         self.send_links(&com).await?;
         Ok(())
     }
     async fn dalete(&self, table_name: &str, ids: IDList) -> DBResult {
         let com = Command::Delete((table_name.to_string(), ids.clone()));
-        self.db.dalete(table_name, ids).await?;
+        // self.db.dalete(table_name, ids).await?;
         self.send_links(&com).await?;
         Ok(())
     }
