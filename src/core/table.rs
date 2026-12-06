@@ -112,7 +112,10 @@ impl Table {
     pub fn view(self: &Self) -> Store<Store<TableAnyValue>> {
         let mut vtable: Store<Store<TableAnyValue>> = store();
         for id in (0..self.max_id).map(|i| i + 1) {
-            vtable = vtable | (id, self.select(id))
+            let s = self.select(id);
+            if s.get_ids().len() > 0 {
+                vtable = vtable | (id, s)
+            }
         }
         vtable
     }
