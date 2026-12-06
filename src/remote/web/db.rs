@@ -13,9 +13,7 @@ use reqwest::ClientBuilder;
 use reqwest_websocket::Upgrade;
 use serde::{Deserialize, Serialize};
 use tokio::{
-    net::TcpListener,
-    sync::{broadcast::Sender, oneshot, RwLock},
-    task::JoinHandle,
+    net::TcpListener, sync::{RwLock, broadcast::Sender, oneshot}, task::JoinHandle,
 };
 
 use crate::{
@@ -188,13 +186,14 @@ impl HttpDataBase {
                         .await,
                 )?;
                 let mut ws = wrap_result(resp.into_websocket().await)?;
+                let (task_s, task_r) = oneshot::channel::<()>();
                 let job = tokio::spawn(async move {
+                    wrap_result_debug(task_s.send(()))?;
                     while let Some(msg) = wrap_result(ws.try_next().await)? {
                         match msg {
                             reqwest_websocket::Message::Text(text) => {
-                                if let Ok(com) = serde_json::from_str::<Command>(&text) {
-                                    ldb.recieve_ws(com).await?;
-                                }
+                                let com = wrap_result(serde_json::from_str::<Command>(&text))?;
+                                ldb.recieve_ws(com).await?;
                             }
                             reqwest_websocket::Message::Close { code: _, reason: _ } => {
                                 return Ok(());
@@ -204,6 +203,7 @@ impl HttpDataBase {
                     }
                     Ok(())
                 });
+                wrap_result(task_r.await)?;
                 {
                     let mut jobs = self.ws_jobs.write().await;
                     jobs.push(job);
@@ -336,7 +336,7 @@ impl HttpDataBase {
                 self.db.create_table(d).await?;
             }
             Command::Insert((t, d)) => {
-                self.db.update(&t, d).await?;
+                self.db.insert(&t, d).await?;
             }
         }
         Ok(())

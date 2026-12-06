@@ -3,7 +3,7 @@ use tokio::sync::RwLock;
 
 use crate::{IDListLike, Store, StoreLike, Table, TableAnyValue, core::store::IDList, op_fn, op_where, store, table_name};
 
-#[derive(Debug)]
+#[derive(Debug,Clone)]
 pub struct DataBaseError {
     msg: String
 }

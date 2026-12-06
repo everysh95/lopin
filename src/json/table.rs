@@ -64,17 +64,17 @@ impl Serialize for TableAnyValue {
         S: serde::Serializer
     {
         match self {
-            IntValue(v) => v.serialize(serializer),
-            UintValue(v) => v.serialize(serializer),
-            FloatValue(v) => v.serialize(serializer),
-            StringValue(v) => v.serialize(serializer),
+            IntValue(v) => TAVHelper::IntValue(v.clone()).serialize(serializer),
+            UintValue(v) => TAVHelper::UintValue(v.clone()).serialize(serializer),
+            FloatValue(v) => TAVHelper::FloatValue(v.clone()).serialize(serializer),
+            StringValue(v) => TAVHelper::StringValue(v.clone()).serialize(serializer),
         }
     }
     
 }
 
 
-#[derive(Deserialize)]
+#[derive(Deserialize,Serialize)]
 enum TAVHelper {
     IntValue(i64),
     UintValue(u64),
