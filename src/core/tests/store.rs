@@ -96,3 +96,18 @@ fn it_works_06() {
     assert_eq!((!s1.clone()).select(20), Some(2));
     assert_eq!((!s1.clone()).select(2), Some(3));
 }
+
+
+#[test]
+fn it_works_07() {
+    let mut s2: Store<String> = store()
+        | Some("test01-02".to_string())
+        | Some("test02-02".to_string())
+        | Some("test03-02".to_string());
+    
+    s2.delete(3);
+
+    assert_eq!(s2.select(1), Some(String::from("test01-02")));
+    assert_eq!(s2.select(2), Some(String::from("test02-02")));
+    assert_eq!(s2.select(3), None);
+}

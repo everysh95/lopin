@@ -52,7 +52,7 @@ enum Command {
     DeleteTable(String),
     Insert((String, Store<Store<TableAnyValue>>)),
     Update((String, Store<Store<TableAnyValue>>)),
-    Delete((String, IDList)),
+    Delete((String, usize)),
 }
 
 impl Command {
@@ -113,8 +113,7 @@ async fn update_hander(
 }
 async fn delete_hander(
     State(state): State<HttpDataBase>,
-    Path(table_name): Path<String>,
-    Path(id): Path<usize>,
+    Path((table_name,id)): Path<(String,usize)>,
 ) {
     let s = store() | (id, ());
     wrap_result_hander(state.dalete(&table_name, s.clone() & s).await);
@@ -318,7 +317,8 @@ impl HttpDataBase {
                 self.db.delete_table(&t).await?;
             }
             Command::Delete((t, d)) => {
-                self.db.dalete(&t, d).await?;
+                let s = store() | (d,());
+                self.db.dalete(&t, s.clone() & s).await?;
             }
             Command::Init => {
                 // no operation
@@ -390,14 +390,12 @@ impl HttpDataBase {
                 )?;
             }
             Command::Delete((t, d)) => {
-                for id in d.get_ids() {
-                    wrap_result(
-                        client
-                            .delete(format!("{}/table/{}/data/{}", origin, t, id))
-                            .send()
-                            .await,
-                    )?;
-                }
+                wrap_result(
+                    client
+                        .delete(format!("{}/table/{}/data/{}", origin, t, d.clone()))
+                        .send()
+                        .await,
+                )?;
             }
             Command::Init => {
                 let resp = wrap_result(client.get(format!("{}/init", origin)).send().await)?;
@@ -461,9 +459,11 @@ impl DataBaseLike for HttpDataBase {
         Ok(())
     }
     async fn dalete(&self, table_name: &str, ids: IDList) -> DBResult {
-        let com = Command::Delete((table_name.to_string(), ids.clone()));
         // self.db.dalete(table_name, ids).await?;
-        self.send_links(&com).await?;
+        for id in ids.get_ids() {
+            let com = Command::Delete((table_name.to_string(), id.clone()));
+            self.send_links(&com).await?;
+        }
         Ok(())
     }
 }

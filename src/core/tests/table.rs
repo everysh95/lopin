@@ -49,3 +49,13 @@ fn it_works_04() {
     let vt = (t & view()) << op_map(json_value()) << map_values() & op_values();
     assert_eq!(to_string(&vt).unwrap(),"[[123,4.56,\"test8\"],[456,12.3,\"test8\"]]");
 }
+
+#[test]
+fn it_works_05() {
+    let mut t = table("test") | col_int("test") | col_float("test2") | col_str("test3");
+    t |= store() | 123i64 | 4.56f64 | "test8";
+    t |= store() | ("test2",12.3f64) | ("test3","test7") | ("test",456i64);
+    t.delete(2);
+    let vt = (t & view()) << op_map(json_value()) << map_values() & op_values();
+    assert_eq!(to_string(&vt).unwrap(),"[[123,4.56,\"test8\"]]");
+}
