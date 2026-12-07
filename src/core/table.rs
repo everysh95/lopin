@@ -118,32 +118,34 @@ impl Table {
         let mut vtable: Store<Store<TableAnyValue>> = store();
         for id in self.get_ids() {
             let s = self.select(id);
-            vtable = vtable | (id, s)
+            if s.get_ids().len() > 0 {
+                vtable = vtable | (id, s)
+            }
         }
         vtable
     }
     pub fn delete(self: &mut Self, id: usize) {
         self.id_store.delete(id);
-        for sid in self.int_store.get_ids() {
-            let mut s = self.int_store.select(sid).unwrap();
-            s.delete(id);
-            self.int_store.update(sid, s);
-        }
-        for sid in self.uint_store.get_ids() {
-            let mut s = self.uint_store.select(sid).unwrap();
-            s.delete(id);
-            self.uint_store.update(sid, s);
-        }
-        for sid in self.float_store.get_ids() {
-            let mut s = self.float_store.select(sid).unwrap();
-            s.delete(id);
-            self.float_store.update(sid, s);
-        }
-        for sid in self.str_store.get_ids() {
-            let mut s = self.str_store.select(sid).unwrap();
-            s.delete(id);
-            self.str_store.update(sid, s);
-        }
+        // for sid in self.int_store.get_ids() {
+        //     let mut s = self.int_store.select(sid).unwrap();
+        //     s.delete(id);
+        //     self.int_store.update(sid, s);
+        // }
+        // for sid in self.uint_store.get_ids() {
+        //     let mut s = self.uint_store.select(sid).unwrap();
+        //     s.delete(id);
+        //     self.uint_store.update(sid, s);
+        // }
+        // for sid in self.float_store.get_ids() {
+        //     let mut s = self.float_store.select(sid).unwrap();
+        //     s.delete(id);
+        //     self.float_store.update(sid, s);
+        // }
+        // for sid in self.str_store.get_ids() {
+        //     let mut s = self.str_store.select(sid).unwrap();
+        //     s.delete(id);
+        //     self.str_store.update(sid, s);
+        // }
     }
     pub fn get_table_name(&self) -> String {
         self.table_name.clone()
