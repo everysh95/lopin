@@ -71,7 +71,7 @@ pub fn select_col_name_map(st: &Select, table: &Table) -> Store<String> {
                 res = res | Some(s.value.clone());
             },
             sqlparser::ast::SelectItem::Wildcard(_) => {
-                for id in table.get_ids() {
+                for id in table.get_col_names().get_ids() {
                     res = res | Some(table.get_name(id).unwrap());
                 }
             },

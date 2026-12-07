@@ -1,7 +1,7 @@
 use std::{fmt::{Debug, Display}, sync::Arc};
 use tokio::sync::RwLock;
 
-use crate::{IDListLike, Store, StoreLike, Table, TableAnyValue, core::store::IDList, op_fn, op_where, store, table_name};
+use crate::{IDListLike, Store, StoreLike, Table, TableAnyValue, core::store::IDList, op_fn, op_where, store};
 
 #[derive(Debug,Clone)]
 pub struct DataBaseError {
@@ -67,7 +67,7 @@ pub fn database() -> DataBase {
 
 impl DataBaseLike for DataBase {
     async fn create_table(&self,table: Table) -> DBResult{
-        let name = table.clone() & table_name();
+        let name = table.get_table_name();
         let mut tables = self.tables.write().await;
         let mut table_names = self.table_names.write().await;
         if !table_names.get_values().contains(&name) {

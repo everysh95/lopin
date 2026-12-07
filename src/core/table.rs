@@ -1,4 +1,4 @@
-use std::{fmt::Display, ops::{BitAnd, BitOr, BitOrAssign, ShlAssign, }}
+use std::{fmt::Display, ops::{BitOr, BitOrAssign, ShlAssign, }}
 ;
 
 use crate::{
@@ -8,13 +8,12 @@ use crate::{
 #[derive(Debug, Clone)]
 pub struct Table {
     table_name: String,
+    id_store: Store<()>,
     int_store: Store<Store<i64>>,
     uint_store: Store<Store<u64>>,
     float_store: Store<Store<f64>>,
     str_store: Store<Store<String>>,
     col_name: Store<String>,
-    max_sid: usize,
-    max_id: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, PartialOrd)]
@@ -61,6 +60,12 @@ impl PartialEq<String> for TableAnyValue {
 impl PartialEq<&str> for TableAnyValue {
     fn eq(&self, other: &&str) -> bool {
         self == &other.to_string()
+    }
+}
+
+impl IDListLike for Table {
+    fn get_ids(self: &Self) -> Vec<usize> {
+        self.id_store.get_ids()
     }
 }
 
@@ -111,7 +116,7 @@ impl Table {
     }
     pub fn view(self: &Self) -> Store<Store<TableAnyValue>> {
         let mut vtable: Store<Store<TableAnyValue>> = store();
-        for id in (0..self.max_id).map(|i| i + 1) {
+        for id in self.get_ids() {
             let s = self.select(id);
             if s.get_ids().len() > 0 {
                 vtable = vtable | (id, s)
@@ -120,6 +125,7 @@ impl Table {
         vtable
     }
     pub fn delete(self: &mut Self, id: usize) {
+        self.id_store.delete(id);
         for sid in self.int_store.get_ids() {
             let mut s = self.int_store.select(sid).unwrap();
             s.delete(id);
@@ -149,6 +155,27 @@ impl Table {
     }
     pub fn get_id_by_name(&self, name: &str) -> Vec<usize> {
         (self.col_name.clone() & op_where(|n| &n == name)).get_ids()
+    }
+    pub fn get_col_names(&self) -> Store<String> {
+        self.col_name.clone()
+    }
+    pub fn get_max_sid(&self) -> usize {
+        self.get_col_names().get_max_id()
+    }
+    pub fn get_int_store(&self) -> Store<Store<i64>> {
+        self.int_store.clone()
+    }
+    pub fn get_uint_store(&self) -> Store<Store<u64>> {
+        self.uint_store.clone()
+    }
+    pub fn get_float_store(&self) -> Store<Store<f64>> {
+        self.float_store.clone()
+    }
+    pub fn get_str_store(&self) -> Store<Store<String>> {
+        self.str_store.clone()
+    }
+    pub fn get_id_store(&self) -> Store<()> {
+        self.id_store.clone()
     }
 }
 
@@ -218,12 +245,6 @@ impl Display for Store<Table> {
             f.write_fmt(format_args!("{}", table))?;
         }
         Ok(())
-    }
-}
-
-impl IDListLike for Table {
-    fn get_ids(self: &Self) -> Vec<usize> {
-        self.col_name.get_ids()
     }
 }
 
@@ -343,164 +364,14 @@ pub fn normize_named(table: &Table,named_values: Store<Store<(String,TableAnyVal
     normize_values(table,res)
 }
 
-pub struct OpSelect(usize);
-
-pub fn select(id: usize) -> OpSelect {
-    OpSelect(id)
-}
-
-impl BitAnd<OpSelect> for Table {
-    type Output = Store<TableAnyValue>;
-    fn bitand(self, rhs: OpSelect) -> Self::Output {
-        self.select(rhs.0)
-    }
-}
-
-impl BitAnd<Table> for OpSelect {
-    type Output = Store<TableAnyValue>;
-    fn bitand(self, rhs: Table) -> Self::Output {
-        rhs & self
-    }
-}
-
-pub struct OpView;
-
-pub fn view() -> OpView {
-    OpView
-}
-
-impl BitAnd<OpView> for Table {
-    type Output = Store<Store<TableAnyValue>>;
-
-    fn bitand(self, _rhs: OpView) -> Self::Output {
-        self.view()
-    }
-}
-
-impl BitAnd<Table> for OpView {
-    type Output = Store<Store<TableAnyValue>>;
-
-    fn bitand(self, rhs: Table) -> Self::Output {
-        rhs & self
-    }
-}
-
-pub struct OpIntStore;
-
-pub fn int_store() -> OpIntStore {
-    OpIntStore
-}
-
-impl BitAnd<OpIntStore> for Table {
-    type Output = Store<Store<i64>>;
-    fn bitand(self, _: OpIntStore) -> Self::Output {
-        self.int_store.clone()
-    }
-}
-
-impl BitAnd<Table> for OpIntStore {
-    type Output = Store<Store<i64>>;
-    fn bitand(self, rhs: Table) -> Self::Output {
-        rhs & self
-    }
-}
-
-pub struct OpUintStore;
-
-pub fn uint_store() -> OpUintStore {
-    OpUintStore
-}
-
-impl BitAnd<OpUintStore> for Table {
-    type Output = Store<Store<u64>>;
-    fn bitand(self, _: OpUintStore) -> Self::Output {
-        self.uint_store.clone()
-    }
-}
-
-impl BitAnd<Table> for OpUintStore {
-    type Output = Store<Store<u64>>;
-    fn bitand(self, rhs: Table) -> Self::Output {
-        rhs & self
-    }
-}
-
-pub struct OpFloatStore;
-
-pub fn float_store() -> OpFloatStore {
-    OpFloatStore
-}
-
-impl BitAnd<OpFloatStore> for Table {
-    type Output = Store<Store<f64>>;
-    fn bitand(self, _: OpFloatStore) -> Self::Output {
-        self.float_store.clone()
-    }
-}
-
-impl BitAnd<Table> for OpFloatStore {
-    type Output = Store<Store<f64>>;
-    fn bitand(self, rhs: Table) -> Self::Output {
-        rhs & self
-    }
-}
-
-pub struct OpStrStore;
-
-pub fn str_store() -> OpStrStore {
-    OpStrStore
-}
-
-impl BitAnd<OpStrStore> for Table {
-    type Output = Store<Store<String>>;
-    fn bitand(self, _: OpStrStore) -> Self::Output {
-        self.str_store.clone()
-    }
-}
-
-impl BitAnd<Table> for OpStrStore {
-    type Output = Store<Store<String>>;
-    fn bitand(self, rhs: Table) -> Self::Output {
-        rhs & self
-    }
-}
-
-pub struct OpColNames;
-
-pub fn col_names() -> OpColNames {
-    OpColNames
-}
-
-impl BitAnd<OpColNames> for Table {
-    type Output = Store<String>;
-    fn bitand(self, _rhs: OpColNames) -> Self::Output {
-        self.col_name.clone()
-    }
-}
-
-impl BitAnd<Table> for OpColNames {
-    type Output = Store<String>;
-    fn bitand(self, rhs: Table) -> Self::Output {
-        rhs & self
-    }
-}
-pub struct OpTableName;
-
-pub fn table_name() -> OpTableName {
-    OpTableName
-}
-
-impl BitAnd<OpTableName> for Table {
-    type Output = String;
-    fn bitand(self, _rhs: OpTableName) -> Self::Output {
-        self.table_name.clone()
-    }
-}
-
-impl BitAnd<Table> for OpTableName {
-    type Output = String;
-    fn bitand(self, rhs: Table) -> Self::Output {
-        rhs & self
+impl BitOr<Store<()>> for Table {
+    type Output = Table;
+    fn bitor(self, rhs: Store<()>) -> Self::Output {
+        let mut res = self;
+        for id in rhs.get_ids() {
+            res.id_store = res.id_store | (id, ());
+        }
+        res
     }
 }
 
@@ -508,18 +379,9 @@ impl BitOr<Store<Store<i64>>> for Table {
     type Output = Table;
     fn bitor(self, rhs: Store<Store<i64>>) -> Self::Output {
         let mut res = self;
-        res.max_sid = if res.max_sid < rhs.get_max_id() {
-            rhs.get_max_id()
-        } else {
-            res.max_sid
-        };
-        for id in rhs.get_ids() {
+        let ids = res.get_col_names() & rhs.clone();
+        for id in ids.get_ids() {
             res.int_store = res.int_store | (id, rhs.select(id).unwrap());
-            res.max_id = if res.max_id < rhs.select(id).unwrap().get_max_id() {
-                rhs.get_max_id()
-            } else {
-                res.max_id
-            };
         }
         res
     }
@@ -529,18 +391,9 @@ impl BitOr<Store<Store<u64>>> for Table {
     type Output = Table;
     fn bitor(self, rhs: Store<Store<u64>>) -> Self::Output {
         let mut res = self;
-        res.max_sid = if res.max_sid < rhs.get_max_id() {
-            rhs.get_max_id()
-        } else {
-            res.max_sid
-        };
-        for id in rhs.get_ids() {
+        let ids = res.get_col_names() & rhs.clone();
+        for id in ids.get_ids() {
             res.uint_store = res.uint_store | (id, rhs.select(id).unwrap());
-            res.max_id = if res.max_id < rhs.select(id).unwrap().get_max_id() {
-                rhs.get_max_id()
-            } else {
-                res.max_id
-            };
         }
         res
     }
@@ -550,18 +403,9 @@ impl BitOr<Store<Store<f64>>> for Table {
     type Output = Table;
     fn bitor(self, rhs: Store<Store<f64>>) -> Self::Output {
         let mut res = self;
-        res.max_sid = if res.max_sid < rhs.get_max_id() {
-            rhs.get_max_id()
-        } else {
-            res.max_sid
-        };
-        for id in rhs.get_ids() {
+        let ids = res.get_col_names() & rhs.clone();
+        for id in ids.get_ids() {
             res.float_store = res.float_store | (id, rhs.select(id).unwrap());
-            res.max_id = if res.max_id < rhs.select(id).unwrap().get_max_id() {
-                rhs.get_max_id()
-            } else {
-                res.max_id
-            };
         }
         res
     }
@@ -571,18 +415,9 @@ impl BitOr<Store<Store<String>>> for Table {
     type Output = Table;
     fn bitor(self, rhs: Store<Store<String>>) -> Self::Output {
         let mut res = self;
-        res.max_sid = if res.max_sid < rhs.get_max_id() {
-            rhs.get_max_id()
-        } else {
-            res.max_sid
-        };
-        for id in rhs.get_ids() {
+        let ids = res.get_col_names() & rhs.clone();
+        for id in ids.get_ids() {
             res.str_store = res.str_store | (id, rhs.select(id).unwrap());
-            res.max_id = if res.max_id < rhs.select(id).unwrap().get_max_id() {
-                rhs.get_max_id()
-            } else {
-                res.max_id
-            };
         }
         res
     }
@@ -592,11 +427,6 @@ impl BitOr<Store<String>> for Table {
     type Output = Table;
     fn bitor(self, rhs: Store<String>) -> Self::Output {
         let mut res = self;
-        res.max_sid = if res.max_sid < rhs.get_max_id() {
-            rhs.get_max_id()
-        } else {
-            res.max_sid
-        };
         for id in rhs.get_ids() {
             res.col_name = res.col_name | (id, rhs.select(id).unwrap());
         }
@@ -609,9 +439,8 @@ impl BitOr<(String, Store<i64>)> for Table {
     fn bitor(self, rhs: (String, Store<i64>)) -> Self::Output {
         let (name, store) = rhs;
         let mut result = self;
-        result.max_sid = result.max_sid + 1;
-        result.col_name = result.col_name | (result.max_sid, name);
-        result.int_store = result.int_store | (result.max_sid, store);
+        result.col_name = result.col_name | Some(name);
+        result.int_store = result.int_store | (result.col_name.get_max_id(), store);
         result
     }
 }
@@ -621,9 +450,8 @@ impl BitOr<(String, Store<u64>)> for Table {
     fn bitor(self, rhs: (String, Store<u64>)) -> Self::Output {
         let (name, store) = rhs;
         let mut result = self;
-        result.max_sid = result.max_sid + 1;
-        result.col_name = result.col_name | (result.max_sid, name);
-        result.uint_store = result.uint_store | (result.max_sid, store);
+        result.col_name = result.col_name | Some(name);
+        result.uint_store = result.uint_store | (result.col_name.get_max_id(), store);
         result
     }
 }
@@ -633,9 +461,8 @@ impl BitOr<(String, Store<f64>)> for Table {
     fn bitor(self, rhs: (String, Store<f64>)) -> Self::Output {
         let (name, store) = rhs;
         let mut result = self;
-        result.max_sid = result.max_sid + 1;
-        result.col_name = result.col_name | (result.max_sid, name);
-        result.float_store = result.float_store | (result.max_sid, store);
+        result.col_name = result.col_name | Some(name);
+        result.float_store = result.float_store | (result.col_name.get_max_id(), store);
         result
     }
 }
@@ -645,9 +472,8 @@ impl BitOr<(String, Store<String>)> for Table {
     fn bitor(self, rhs: (String, Store<String>)) -> Self::Output {
         let (name, store) = rhs;
         let mut result = self;
-        result.max_sid = result.max_sid + 1;
-        result.col_name = result.col_name | (result.max_sid, name);
-        result.str_store = result.str_store | (result.max_sid, store);
+        result.col_name = result.col_name | Some(name);
+        result.str_store = result.str_store | (result.col_name.get_max_id(), store);
         result
     }
 }
@@ -655,13 +481,12 @@ impl BitOr<(String, Store<String>)> for Table {
 pub fn table(name: &str) -> Table {
     Table {
         table_name: name.to_string(),
+        id_store: store(),
         int_store: store(),
         uint_store: store(),
         float_store: store(),
         str_store: store(),
         col_name: store(),
-        max_id: 0,
-        max_sid: 0,
     }
 }
 
@@ -714,7 +539,7 @@ impl BitOr<(&str, &str)> for Store<(String, TableAnyValue)> {
 
 impl BitOrAssign<Store<(String, TableAnyValue)>> for Table {
     fn bitor_assign(&mut self, rhs: Store<(String, TableAnyValue)>) {
-        self.max_id = self.max_id + 1;
+        self.id_store |= Some(());
         for index in 0..rhs.get_max_id() {
             let kv = rhs.select(index + 1).unwrap();
             let (name, value) = kv;
@@ -723,25 +548,25 @@ impl BitOrAssign<Store<(String, TableAnyValue)>> for Table {
                     self.int_store <<= self.col_name.clone()
                         & op_where(|s| &s == &name)
                         & self.int_store.clone()
-                        << op_set(|s| s | (self.max_id, v.clone()));
+                        << op_set(|s| s | (self.id_store.get_max_id(), v.clone()));
                 }
                 TableAnyValue::UintValue(v) => {
                     self.uint_store <<= self.col_name.clone()
                         & op_where(|s| &s == &name)
                         & self.uint_store.clone()
-                        << op_set(|s| s | (self.max_id, v.clone()));
+                        << op_set(|s| s | (self.id_store.get_max_id(), v.clone()));
                 }
                 TableAnyValue::FloatValue(v) => {
                     self.float_store <<= self.col_name.clone()
                         & op_where(|s| &s == &name)
                         & self.float_store.clone()
-                        << op_set(|s| s | (self.max_id, v.clone()));
+                        << op_set(|s| s | (self.id_store.get_max_id(), v.clone()));
                 }
                 TableAnyValue::StringValue(v) => {
                     self.str_store <<= self.col_name.clone()
                         & op_where(|s| &s == &name)
                         & self.str_store.clone()
-                        << op_set(|s| s | (self.max_id, v.clone()));
+                        << op_set(|s| s | (self.id_store.get_max_id(), v.clone()));
                 }
             };
         }
@@ -786,28 +611,28 @@ impl BitOr<&str> for Store<TableAnyValue> {
 
 impl BitOrAssign<Store<TableAnyValue>> for Table {
     fn bitor_assign(&mut self, rhs: Store<TableAnyValue>) {
-        self.max_id = self.max_id + 1;
+        self.id_store |= Some(());
         for id in rhs.get_ids() {
             let value = rhs.select(id).unwrap();
             match value {
                 TableAnyValue::IntValue(v) => {
                     let mut s = self.int_store.select(id).unwrap().clone();
-                    s = s | (self.max_id, v.clone());
+                    s = s | (self.id_store.get_max_id(), v.clone());
                     self.int_store.update(id, s);
                 }
                 TableAnyValue::UintValue(v) => {
                     let mut s = self.uint_store.select(id).unwrap().clone();
-                    s = s | (self.max_id, v.clone());
+                    s = s | (self.id_store.get_max_id(), v.clone());
                     self.uint_store.update(id, s);
                 }
                 TableAnyValue::FloatValue(v) => {
                     let mut s = self.float_store.select(id).unwrap().clone();
-                    s = s | (self.max_id, v.clone());
+                    s = s | (self.id_store.get_max_id(), v.clone());
                     self.float_store.update(id, s);
                 }
                 TableAnyValue::StringValue(v) => {
                     let mut s = self.str_store.select(id).unwrap().clone();
-                    s = s | (self.max_id, v.clone());
+                    s = s | (self.id_store.get_max_id(), v.clone());
                     self.str_store.update(id, s);
                 }
             };
