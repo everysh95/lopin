@@ -185,13 +185,12 @@ impl Display for Table{
         let mut ids = store.get_ids();
         ids.sort();
         let mut texts = vec![];
-        let max_id = self.get_max_id();
-        let col_texts: Vec<_> = self.get_ids().iter().map(|id| self.get_name(*id).unwrap()).collect();
+        let col_texts: Vec<_> = self.get_col_names().get_values();
         let mut max_len: Vec<_> = col_texts.iter().map(|r| if r.len() < 5 {5} else {r.len()}).collect();
         for id in ids {
             let row = store.select(id).unwrap();
-            let ids = 1..(max_id + 1);
-            let row_texts: Vec<_> = ids.map(|id| {
+            let sids = self.get_col_names().get_ids();
+            let row_texts: Vec<_> = sids.iter().cloned().map(|id| {
                 let v = row.select(id.clone());
                 match v {
                     None => "null".to_string(),
