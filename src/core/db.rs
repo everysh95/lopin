@@ -33,6 +33,23 @@ pub fn wrap_result_debug<R,T: Debug>(r : Result<R,T>) -> Result<R,DataBaseError>
     }
 }
 
+pub fn wrap_result_store<R: Clone>(r: Store<Result<R,DataBaseError>>) -> Result<Store<R>,DataBaseError> {
+    let mut s = store();
+    for id in r.get_ids() {
+        let value = r.select(id).unwrap()?;
+        s |= (id,value);
+    }
+    Ok(s)
+}
+
+pub fn wrap_result_value<R>(r : Result<R,TableAnyValue>) -> Result<R,DataBaseError> {
+    match r {
+        Ok(r) => Ok(r),
+        Err(err) => Err(DataBaseError{msg: format!("convert err:{:?}",err)})
+    }
+}
+
+
 impl DataBaseError {
     pub fn get_msg(&self) -> String {
         self.msg.clone()
@@ -50,7 +67,7 @@ pub trait DataBaseLike {
     fn delete_table(&self,table_name: &str) -> impl std::future::Future<Output = DBResult> + Send;
     fn select_table(&self,table_name: &str) -> impl std::future::Future<Output = TableResult> + Send;
     fn insert(&self,table_name: &str,values: Store<Store<TableAnyValue>>) -> impl std::future::Future<Output = DBResult> + Send;
-    fn update(&self,table_name: &str,values: Store<Store<TableAnyValue>>) -> impl std::future::Future<Output = DBResult> + Send;
+    fn update(&self,table_name: &str,values: Store<Store<Option<TableAnyValue>>>) -> impl std::future::Future<Output = DBResult> + Send;
     fn dalete(&self,table_name: &str,ids: IDList) -> impl std::future::Future<Output = DBResult> + Send;
     fn get_names(&self) -> impl std::future::Future<Output = Vec<String>> + Send;
 }
@@ -109,7 +126,7 @@ impl DataBaseLike for DataBase {
         }
         Ok(())
     }
-    async fn update(&self,table_name: &str,values: Store<Store<TableAnyValue>>) -> DBResult{
+    async fn update(&self,table_name: &str,values: Store<Store<Option<TableAnyValue>>>) -> DBResult{
         let tables = self.tables.read().await;
         let table_names = self.table_names.read().await;
         let tables = table_names.clone() & op_where(|n| &n == table_name) & tables.clone();

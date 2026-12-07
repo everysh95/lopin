@@ -44,9 +44,9 @@ fn it_works_04() {
     let mut t = table("test") | col_int("test") | col_float("test2") | col_str("test3");
     t |= store() | 123i64 | 4.56f64 | "test7";
     t |= store() | ("test2",12.3f64) | ("test3","test7") | ("test",456i64);
-    t <<=  t.view() & op_where(|p: Store<TableAnyValue>| {
+    t <<= t.view() & op_where(|p: Store<TableAnyValue>| {
         p.select(3).is_some() && p.select(3).unwrap() == "test7"
-    }) & t.view() << op_set(|r| r << (store() | (3,StringValue("test8".to_string()))));
+    }) & t.view() << op_fn(|r| r << op_fn(|rv| Some(rv)) << (store() | (3,Some(StringValue("test8".to_string())))));
     let vt = (t.view()) << op_map(json_value()) << map_values() & op_values();
     assert_eq!(to_string(&vt).unwrap(),"[[123,4.56,\"test8\"],[456,12.3,\"test8\"]]");
 }

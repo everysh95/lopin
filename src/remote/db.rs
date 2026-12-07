@@ -45,7 +45,7 @@ enum Command {
     CreateTable(Table),
     DeleteTable(String),
     Insert((String, Store<Store<TableAnyValue>>)),
-    Update((String, Store<Store<TableAnyValue>>)),
+    Update((String, Store<Store<Option<TableAnyValue>>>)),
     Delete((String, IDList)),
 }
 
@@ -249,7 +249,7 @@ impl DataBaseLike for RemoteDataBase {
         self.send_links(com).await?;
         Ok(())
     }
-    async fn update(&self, table_name: &str, values: Store<Store<TableAnyValue>>) -> DBResult{
+    async fn update(&self, table_name: &str, values: Store<Store<Option<TableAnyValue>>>) -> DBResult{
         let com = Command::Update((table_name.to_string(), values.clone()));
         self.db.update(table_name, values).await?;
         self.send_links(com).await?;

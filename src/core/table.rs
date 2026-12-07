@@ -248,120 +248,55 @@ impl Display for Store<Table> {
     }
 }
 
-pub fn normize_values(table: &Table,values: Store<Store<TableAnyValue>>) -> Store<Store<TableAnyValue>> {
+pub fn normize_value(table: &Table,sid: usize,value: TableAnyValue) -> Result<TableAnyValue,TableAnyValue> {
+    if table.uint_store.get_ids().contains(&sid) {
+        return match value.clone() {
+            TableAnyValue::FloatValue(v) => Ok(UintValue(v as u64)),
+            TableAnyValue::IntValue(v) => Ok(UintValue(v as u64)),
+            TableAnyValue::UintValue(v) => Ok(UintValue(v as u64)),
+            TableAnyValue::StringValue(s) => Ok(UintValue(s.parse::<u64>().or(Err(value))?))
+        }
+    }
+    if table.int_store.get_ids().contains(&sid) {
+        return match value.clone() {
+            TableAnyValue::FloatValue(v) => Ok(IntValue(v as i64)),
+            TableAnyValue::IntValue(v) => Ok(IntValue(v as i64)),
+            TableAnyValue::UintValue(v) => Ok(IntValue(v as i64)),
+            TableAnyValue::StringValue(s) => Ok(IntValue(s.parse::<i64>().or(Err(value))?))
+        }
+    }
+    if table.float_store.get_ids().contains(&sid) {
+        return match value.clone() {
+            TableAnyValue::FloatValue(v) => Ok(FloatValue(v as f64)),
+            TableAnyValue::IntValue(v) => Ok(FloatValue(v as f64)),
+            TableAnyValue::UintValue(v) => Ok(FloatValue(v as f64)),
+            TableAnyValue::StringValue(s) => Ok(FloatValue(s.parse::<f64>().or(Err(value))?))
+        }
+    }
+    if table.str_store.get_ids().contains(&sid) {
+        return match value.clone() {
+            TableAnyValue::FloatValue(v) => Ok(StringValue(v.to_string())),
+            TableAnyValue::IntValue(v) => Ok(StringValue(v.to_string())),
+            TableAnyValue::UintValue(v) => Ok(StringValue(v.to_string())),
+            TableAnyValue::StringValue(s) => Ok(StringValue(s))
+        }
+    }
+    Err(value)
+}
+
+pub fn normize_values(table: &Table,values: Store<Store<TableAnyValue>>) -> Result<Store<Store<TableAnyValue>>,TableAnyValue> {
     let mut res: Store<Store<TableAnyValue>> = store();
     for id in values.get_ids() {
         let val = values.select(id).unwrap();
         let mut rval: Store<TableAnyValue> = store();
-        for sid in table.int_store.get_ids() {
-            match val.select(sid) {
-                Some(v) => {    
-                    match v {
-                        TableAnyValue::StringValue(s) => {
-                            if let Ok(v)  = s.parse::<i64>() {
-                                rval = rval | (sid, TableAnyValue::IntValue(v));
-                            }
-                        }
-                        TableAnyValue::FloatValue(v) => {
-                            rval = rval | (sid,TableAnyValue::IntValue(v as i64));
-                        }
-                        TableAnyValue::IntValue(v) => {
-                            rval = rval | (sid,TableAnyValue::IntValue(v));
-                        }
-                        TableAnyValue::UintValue(v) => {
-                            rval = rval | (sid,TableAnyValue::IntValue(v as i64));
-                        }
-                    }
-                }
-                None => {}
+        for sid in table.col_name.get_ids() {
+            if let Some(value) = val.select(sid) {
+                rval |= (sid, normize_value(table, sid, value)?)
             }
         }
-        for sid in table.uint_store.get_ids() {
-            match val.select(sid) {
-                Some(v) => {    
-                    match v {
-                        TableAnyValue::StringValue(s) => {
-                            if let Ok(v)  = s.parse::<u64>() {
-                                rval = rval | (sid, TableAnyValue::UintValue(v));
-                            }
-                        }
-                        TableAnyValue::FloatValue(v) => {
-                            rval = rval | (sid, TableAnyValue::UintValue(v as u64));
-                        }
-                        TableAnyValue::IntValue(v) => {
-                            rval = rval | (sid, TableAnyValue::UintValue(v as u64));
-                        }
-                        TableAnyValue::UintValue(v) => {
-                            rval = rval | (sid, TableAnyValue::UintValue(v));
-                        }
-                    }
-                }
-                None => {}
-            }
-        }
-        for sid in table.float_store.get_ids() {
-            match val.select(sid) {
-                Some(v) => {    
-                    match v {
-                        TableAnyValue::StringValue(s) => {
-                            if let Ok(v)  = s.parse::<f64>() {
-                                rval = rval | (sid, TableAnyValue::FloatValue(v));
-                            }
-                        }
-                        TableAnyValue::FloatValue(v) => {
-                            rval = rval | (sid, TableAnyValue::FloatValue(v));
-                        }
-                        TableAnyValue::IntValue(v) => {
-                            rval = rval | (sid, TableAnyValue::FloatValue(v as f64));
-                        }
-                        TableAnyValue::UintValue(v) => {
-                            rval = rval | (sid, TableAnyValue::FloatValue(v as f64));
-                        }
-                    }
-                }
-                None => {}
-            }
-        }
-        for sid in table.str_store.get_ids() {
-            match val.select(sid) {
-                Some(v) => {    
-                    match v {
-                        TableAnyValue::StringValue(s) => {
-                            rval = rval | (sid, TableAnyValue::StringValue(s));
-                        }
-                        TableAnyValue::FloatValue(v) => {
-                            rval = rval | (sid, TableAnyValue::StringValue(v.to_string()));
-                        }
-                        TableAnyValue::IntValue(v) => {
-                            rval = rval | (sid, TableAnyValue::StringValue(v.to_string()));
-                        }
-                        TableAnyValue::UintValue(v) => {
-                            rval = rval | (sid, TableAnyValue::StringValue(v.to_string()));
-                        }
-                    }
-                }
-                None => {}
-            }
-        }
-        res = res | (id,rval);
+        res |= rval;
     }
-    res
-}
-
-pub fn normize_named(table: &Table,named_values: Store<Store<(String,TableAnyValue)>>) -> Store<Store<TableAnyValue>> {
-    let mut res: Store<Store<TableAnyValue>> = store();
-    for id in named_values.get_ids() {
-        let val = named_values.select(id).unwrap();
-        let mut rval: Store<TableAnyValue> = store();
-        for (name,val) in val.get_values() {
-            let ids = table.col_name.clone() & op_where(|s| &s == &name);
-            if let Some(id) = ids.get_ids().get(0) {
-                rval = rval | (*id, val);
-            }
-        }
-        res = res | (id,rval);
-    }
-    normize_values(table,res)
+    Ok(res)
 }
 
 impl BitOr<Store<()>> for Table {
@@ -649,32 +584,54 @@ impl BitOr<Store<TableAnyValue>> for Table {
     }
 }
 
-impl ShlAssign<Store<Store<TableAnyValue>>> for Table {
-    fn shl_assign(&mut self, rhs: Store<Store<TableAnyValue>>) {
+impl ShlAssign<Store<Store<Option<TableAnyValue>>>> for Table {
+    fn shl_assign(&mut self, rhs: Store<Store<Option<TableAnyValue>>>) {
         for id in rhs.get_ids() {
             let row = rhs.select(id).unwrap();
             for sid in row.get_ids() {
                 let value = row.select(sid).unwrap();
                 match value {
-                    TableAnyValue::IntValue(v) => {
-                        let mut s = self.int_store.select(sid).unwrap().clone();
-                        s <<= store() | (id, v.clone());
-                        self.int_store.update(sid, s);
+                    None => {
+                        if let Some(mut s) = self.int_store.select(sid) {
+                            s.delete(id);
+                            self.int_store.update(sid, s);
+                        }
+                        if let Some(mut s) = self.uint_store.select(sid) {
+                            s.delete(id);
+                            self.uint_store.update(sid, s);
+                        }
+                        if let Some(mut s) = self.float_store.select(sid) {
+                            s.delete(id);
+                            self.float_store.update(sid, s);
+                        }
+                        if let Some(mut s) = self.str_store.select(sid) {
+                            s.delete(id);
+                            self.str_store.update(sid, s);
+                        }
                     }
-                    TableAnyValue::UintValue(v) => {
-                        let mut s = self.uint_store.select(sid).unwrap().clone();
-                        s <<= store() | (id, v.clone());
-                        self.uint_store.update(sid, s);
-                    }
-                    TableAnyValue::FloatValue(v) => {
-                        let mut s = self.float_store.select(sid).unwrap().clone();
-                        s <<= store() | (id, v.clone());
-                        self.float_store.update(sid, s);
-                    }
-                    TableAnyValue::StringValue(v) => {
-                        let mut s = self.str_store.select(sid).unwrap().clone();
-                        s <<= store() | (id, v.clone());
-                        self.str_store.update(sid, s);
+                    Some(value) => {
+                        match value {
+                            TableAnyValue::IntValue(v) => {
+                                let mut s = self.int_store.select(sid).unwrap().clone();
+                                s <<= store() | (id, v.clone());
+                                self.int_store.update(sid, s);
+                            }
+                            TableAnyValue::UintValue(v) => {
+                                let mut s = self.uint_store.select(sid).unwrap().clone();
+                                s <<= store() | (id, v.clone());
+                                self.uint_store.update(sid, s);
+                            }
+                            TableAnyValue::FloatValue(v) => {
+                                let mut s = self.float_store.select(sid).unwrap().clone();
+                                s <<= store() | (id, v.clone());
+                                self.float_store.update(sid, s);
+                            }
+                            TableAnyValue::StringValue(v) => {
+                                let mut s = self.str_store.select(sid).unwrap().clone();
+                                s <<= store() | (id, v.clone());
+                                self.str_store.update(sid, s);
+                            }
+                        }
                     }
                 }
             };
