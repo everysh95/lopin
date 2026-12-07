@@ -118,9 +118,7 @@ impl Table {
         let mut vtable: Store<Store<TableAnyValue>> = store();
         for id in self.get_ids() {
             let s = self.select(id);
-            if s.get_ids().len() > 0 {
-                vtable = vtable | (id, s)
-            }
+            vtable = vtable | (id, s)
         }
         vtable
     }
