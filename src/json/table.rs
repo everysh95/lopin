@@ -43,6 +43,7 @@ impl<'de> Deserialize<'de> for Table {
         let kv = Helper::deserialize(deserializer)?;
         let t = table(&kv.table_name)
             | kv.col_name
+            | kv.id_store
             | kv.int_store
             | kv.uint_store
             | kv.float_store
