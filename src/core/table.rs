@@ -124,6 +124,52 @@ impl Table {
         }
         vtable
     }
+    pub fn rename(&self,table_name: &str) -> Table {
+        let mut res = self.clone();
+        res.table_name = table_name.to_string();
+        res
+    }
+    pub fn skeleton(&self,table_name: &str) -> Table {
+        let mut res = table(table_name);
+        for sid in self.int_store.get_ids() {
+            res.int_store.insert(sid, store());
+        }
+        for sid in self.uint_store.get_ids() {
+            res.uint_store.insert(sid, store());
+        }
+        for sid in self.float_store.get_ids() {
+            res.float_store.insert(sid, store());
+        }
+        for sid in self.str_store.get_ids() {
+            res.str_store.insert(sid, store());
+        }
+        res.col_name = self.col_name.clone();
+        res
+    }
+    pub fn col_prefix(&self,prefix: &str) -> Table {
+        let mut res = self.clone();
+        res.col_name <<= op_set(|c| format!("{}{}",prefix,c));
+        res
+    }
+    pub fn join_col(&self,ref_table: &Table) -> Table {
+        let mut res = self.clone();
+        for sid in ref_table.int_store.get_ids() {
+            res.int_store.insert(self.get_max_sid() + sid, store());
+        }
+        for sid in ref_table.uint_store.get_ids() {
+            res.uint_store.insert(self.get_max_sid() + sid, store());
+        }
+        for sid in ref_table.float_store.get_ids() {
+            res.float_store.insert(self.get_max_sid() + sid, store());
+        }
+        for sid in ref_table.str_store.get_ids() {
+            res.str_store.insert(self.get_max_sid() + sid, store());
+        }
+        for sid in ref_table.col_name.get_ids() {
+            res.col_name.insert(self.get_max_sid() + sid, ref_table.col_name.select(sid).unwrap());
+        }
+        res
+    }
     pub fn delete(self: &mut Self, id: usize) {
         self.id_store.delete(id);
         // for sid in self.int_store.get_ids() {

@@ -33,36 +33,48 @@ fn format_exp_err(lv: &TableAnyValue,rv: &TableAnyValue,op: &str) -> Result<Opti
     Err(create_db_error(format!("unmatch operator: {:?}{}{:?}",lv,op,rv)))
 }
 
-pub fn expr_map(expr: &Expr, tables: &Store<Table>, values: &Option<Store<TableAnyValue>>) -> Result<Option<TableAnyValue>,DataBaseError>{
+fn select_col(table: &Table, col: &str) -> Result<Option<TableAnyValue>,DataBaseError> {
+    let row = table.select(1);
+    let name_ids = table.get_id_by_name(col);
+    match name_ids.first() {
+        None => Err(create_db_error(format!("col or table not found: {}",&col))),
+        Some(id) => Ok(row.select(*id))
+    }
+}
+
+fn select_any_col(table: &Table, col: &str) -> Result<Option<TableAnyValue>,DataBaseError> {
+    let row = table.select(1);
+    let names = table.get_col_names();
+    // let name_id = names.clone() & op_where(|n: String| &n == col || n.ends_with(&format!(".{}",col)));
+    let name_id = names.clone() & op_where(|n: String| n.ends_with(&format!(".{}",col)));
+    if name_id.get_ids().len() > 1 {
+        return Err(create_db_error(format!("ambiguous col: {}",&col)));
+    }
+    match name_id.get_ids().get(0) {
+        Some(id) => Ok(row.select(*id)),
+        None => Err(create_db_error(format!("col not found: {}",&col)))
+    }
+}
+
+pub fn expr_map(expr: &Expr, table: &Table) -> Result<Option<TableAnyValue>,DataBaseError>{
     match expr {
         Expr::Value(v) => {
             value_map(v.value.clone())
         },
         Expr::Identifier(id_r) => {
             let col = id_r.value.clone();
-            let table = tables.select(0).ok_or(create_db_error("no default table".to_string()))?;
-            let table_name = table.get_table_name();
-            let name_ids = table.get_id_by_name(&col);
-            let id = name_ids.get(0).ok_or(create_db_error(format!("col not found:{}.{}",&table_name,&col)))?;
-            let values = values.clone().ok_or(create_db_error("no values operation".to_string()))?;
-            return Ok(values.select(id.clone()));
+            return select_any_col(table, &col);
         }
         Expr::CompoundIdentifier(id_v) => {
-            let table_name = id_v.get(1).and_then(|i| Some(i.value.clone())).ok_or(create_db_error("no select table".to_string()))?;
+            let table_name = id_v.get(0).and_then(|i| Some(i.value.clone())).ok_or(create_db_error("no select table".to_string()))?;
             let col = id_v.get(1).and_then(|i| Some(i.value.clone())).ok_or(create_db_error("no select col".to_string()))?;
-            let ts = (tables.clone() & op_where(|t: Table| &t.get_table_name() == &table_name)).get_ids();
-            let table_id = ts.get(0).ok_or(create_db_error(format!("table no found:{}",&table_name)))?;
-            let table = tables.select(*table_id).unwrap();
-            let name_ids = table.get_id_by_name(&col);
-            let id = name_ids.get(0).ok_or(create_db_error(format!("col not found:{}.{}",&table_name,&col)))?;
-            let values = values.clone().ok_or(create_db_error("no values operation".to_string()))?;
-            return Ok(values.select(id.clone()));
+            return select_col(table, &format!("{}.{}",table_name,col));
         }
         Expr::BinaryOp { left, op, right } => {
             match op {
                 sqlparser::ast::BinaryOperator::Plus => {
-                    let lv = expr_map(left.as_ref(), tables, values)?;
-                    let rv = expr_map(right.as_ref(), tables, values)?;
+                    let lv = expr_map(left.as_ref(), table)?;
+                    let rv = expr_map(right.as_ref(), table)?;
                     if lv == None {
                         return Ok(None);
                     }
@@ -95,8 +107,8 @@ pub fn expr_map(expr: &Expr, tables: &Store<Table>, values: &Option<Store<TableA
                     format_exp_err(&lv, &rv, "+")
                 },
                 sqlparser::ast::BinaryOperator::Minus => {
-                    let lv = expr_map(left.as_ref(), tables, values)?;
-                    let rv = expr_map(right.as_ref(), tables, values)?;
+                    let lv = expr_map(left.as_ref(), table)?;
+                    let rv = expr_map(right.as_ref(), table)?;
                     if lv == None {
                         return Ok(None);
                     }
@@ -124,8 +136,8 @@ pub fn expr_map(expr: &Expr, tables: &Store<Table>, values: &Option<Store<TableA
                     format_exp_err(&lv, &rv, "-")
                 },
                 sqlparser::ast::BinaryOperator::Multiply => {
-                    let lv = expr_map(left.as_ref(), tables, values)?;
-                    let rv = expr_map(right.as_ref(), tables, values)?;
+                    let lv = expr_map(left.as_ref(), table)?;
+                    let rv = expr_map(right.as_ref(), table)?;
                     if lv == None {
                         return Ok(None);
                     }
@@ -153,8 +165,8 @@ pub fn expr_map(expr: &Expr, tables: &Store<Table>, values: &Option<Store<TableA
                     format_exp_err(&lv, &rv, "*")
                 },
                 sqlparser::ast::BinaryOperator::Divide => {
-                    let lv = expr_map(left.as_ref(), tables, values)?;
-                    let rv = expr_map(right.as_ref(), tables, values)?;
+                    let lv = expr_map(left.as_ref(), table)?;
+                    let rv = expr_map(right.as_ref(), table)?;
                     if lv == None {
                         return Ok(None);
                     }
@@ -182,8 +194,8 @@ pub fn expr_map(expr: &Expr, tables: &Store<Table>, values: &Option<Store<TableA
                     format_exp_err(&lv, &rv, "/")
                 },
                 sqlparser::ast::BinaryOperator::Modulo => {
-                    let lv = expr_map(left.as_ref(), tables, values)?;
-                    let rv = expr_map(right.as_ref(), tables, values)?;
+                    let lv = expr_map(left.as_ref(), table)?;
+                    let rv = expr_map(right.as_ref(), table)?;
                     if lv == None {
                         return Ok(None);
                     }
@@ -211,8 +223,8 @@ pub fn expr_map(expr: &Expr, tables: &Store<Table>, values: &Option<Store<TableA
                     Err(create_db_error(format!("unmatch operator: {:?}%{:?}",lv,rv)))
                 },
                 sqlparser::ast::BinaryOperator::StringConcat => {
-                    let lv = expr_map(left.as_ref(), tables, values)?;
-                    let rv = expr_map(right.as_ref(), tables, values)?;
+                    let lv = expr_map(left.as_ref(), table)?;
+                    let rv = expr_map(right.as_ref(), table)?;
                     if lv == None {
                         return Ok(None);
                     }
@@ -236,8 +248,8 @@ pub fn expr_map(expr: &Expr, tables: &Store<Table>, values: &Option<Store<TableA
                     Ok(Some(StringValue(lv + &rv)))
                 },
                 sqlparser::ast::BinaryOperator::Gt => {
-                    let lv = expr_map(left.as_ref(), tables, values)?;
-                    let rv = expr_map(right.as_ref(), tables, values)?;
+                    let lv = expr_map(left.as_ref(), table)?;
+                    let rv = expr_map(right.as_ref(), table)?;
                     if lv == None {
                         return Ok(None);
                     }
@@ -270,8 +282,8 @@ pub fn expr_map(expr: &Expr, tables: &Store<Table>, values: &Option<Store<TableA
                     format_exp_err(&lv, &rv, ">")
                 },
                 sqlparser::ast::BinaryOperator::Lt => {
-                    let lv = expr_map(left.as_ref(), tables, values)?;
-                    let rv = expr_map(right.as_ref(), tables, values)?;
+                    let lv = expr_map(left.as_ref(), table)?;
+                    let rv = expr_map(right.as_ref(), table)?;
                     if lv == None {
                         return Ok(None);
                     }
@@ -304,8 +316,8 @@ pub fn expr_map(expr: &Expr, tables: &Store<Table>, values: &Option<Store<TableA
                     format_exp_err(&lv, &rv, "<")
                 },
                 sqlparser::ast::BinaryOperator::GtEq => {
-                    let lv = expr_map(left.as_ref(), tables, values)?;
-                    let rv = expr_map(right.as_ref(), tables, values)?;
+                    let lv = expr_map(left.as_ref(), table)?;
+                    let rv = expr_map(right.as_ref(), table)?;
                     if lv == None {
                         return Ok(None);
                     }
@@ -338,8 +350,8 @@ pub fn expr_map(expr: &Expr, tables: &Store<Table>, values: &Option<Store<TableA
                     format_exp_err(&lv, &rv, ">=")
                 },
                 sqlparser::ast::BinaryOperator::LtEq => {
-                    let lv = expr_map(left.as_ref(), tables, values)?;
-                    let rv = expr_map(right.as_ref(), tables, values)?;
+                    let lv = expr_map(left.as_ref(), table)?;
+                    let rv = expr_map(right.as_ref(), table)?;
                     if lv == None {
                         return Ok(None);
                     }
@@ -372,8 +384,8 @@ pub fn expr_map(expr: &Expr, tables: &Store<Table>, values: &Option<Store<TableA
                     format_exp_err(&lv, &rv, "<=")
                 },
                 sqlparser::ast::BinaryOperator::Eq => {
-                    let lv = expr_map(left.as_ref(), tables, values)?;
-                    let rv = expr_map(right.as_ref(), tables, values)?;
+                    let lv = expr_map(left.as_ref(), table)?;
+                    let rv = expr_map(right.as_ref(), table)?;
                     if lv == None {
                         return Ok(None);
                     }
@@ -406,8 +418,8 @@ pub fn expr_map(expr: &Expr, tables: &Store<Table>, values: &Option<Store<TableA
                     format_exp_err(&lv, &rv, "==")
                 },
                 sqlparser::ast::BinaryOperator::NotEq => {
-                    let lv = expr_map(left.as_ref(), tables, values)?;
-                    let rv = expr_map(right.as_ref(), tables, values)?;
+                    let lv = expr_map(left.as_ref(), table)?;
+                    let rv = expr_map(right.as_ref(), table)?;
                     if lv == None {
                         return Ok(None);
                     }
@@ -440,9 +452,9 @@ pub fn expr_map(expr: &Expr, tables: &Store<Table>, values: &Option<Store<TableA
                     format_exp_err(&lv, &rv, "!=")
                 },
                 sqlparser::ast::BinaryOperator::And => {
-                    let lv = expr_map(left.as_ref(), tables, values)?;
+                    let lv = expr_map(left.as_ref(), table)?;
                     if is_true_any(lv) {
-                        let rv = expr_map(right.as_ref(), tables, values)?;
+                        let rv = expr_map(right.as_ref(), table)?;
                         if is_true_any(rv) {
                             Ok(Some(UintValue(1)))
                         } else {
@@ -453,11 +465,11 @@ pub fn expr_map(expr: &Expr, tables: &Store<Table>, values: &Option<Store<TableA
                     }
                 },
                 sqlparser::ast::BinaryOperator::Or => {
-                    let lv = expr_map(left.as_ref(), tables, values)?;
+                    let lv = expr_map(left.as_ref(), table)?;
                     if is_true_any(lv) {
                         Ok(Some(UintValue(1)))
                     } else {
-                        let rv = expr_map(right.as_ref(), tables, values)?;
+                        let rv = expr_map(right.as_ref(), table)?;
                         if is_true_any(rv) {
                             Ok(Some(UintValue(1)))
                         } else {
@@ -466,16 +478,16 @@ pub fn expr_map(expr: &Expr, tables: &Store<Table>, values: &Option<Store<TableA
                     }
                 },
                 sqlparser::ast::BinaryOperator::Xor => {
-                    let lv = expr_map(left.as_ref(), tables, values)?;
+                    let lv = expr_map(left.as_ref(), table)?;
                     if is_true_any(lv) {
-                        let rv = expr_map(right.as_ref(), tables, values)?;
+                        let rv = expr_map(right.as_ref(), table)?;
                         if is_true_any(rv) {
                             Ok(Some(UintValue(0)))
                         } else {
                             Ok(Some(UintValue(1)))
                         }
                     } else {
-                        let rv = expr_map(right.as_ref(), tables, values)?;
+                        let rv = expr_map(right.as_ref(), table)?;
                         if is_true_any(rv) {
                             Ok(Some(UintValue(1)))
                         } else {
@@ -485,8 +497,8 @@ pub fn expr_map(expr: &Expr, tables: &Store<Table>, values: &Option<Store<TableA
 
                 },
                 sqlparser::ast::BinaryOperator::BitwiseOr => {
-                    let lv = expr_map(left.as_ref(), tables, values)?;
-                    let rv = expr_map(right.as_ref(), tables, values)?;
+                    let lv = expr_map(left.as_ref(), table)?;
+                    let rv = expr_map(right.as_ref(), table)?;
                     if lv == None {
                         return Ok(None);
                     }
@@ -514,8 +526,8 @@ pub fn expr_map(expr: &Expr, tables: &Store<Table>, values: &Option<Store<TableA
                     format_exp_err(&lv, &rv, "|")
                 },
                 sqlparser::ast::BinaryOperator::BitwiseAnd => {
-                    let lv = expr_map(left.as_ref(), tables, values)?;
-                    let rv = expr_map(right.as_ref(), tables, values)?;
+                    let lv = expr_map(left.as_ref(), table)?;
+                    let rv = expr_map(right.as_ref(), table)?;
                     if lv == None {
                         return Ok(None);
                     }
@@ -543,8 +555,8 @@ pub fn expr_map(expr: &Expr, tables: &Store<Table>, values: &Option<Store<TableA
                     format_exp_err(&lv, &rv, "&")
                 },
                 sqlparser::ast::BinaryOperator::BitwiseXor => {
-                    let lv = expr_map(left.as_ref(), tables, values)?;
-                    let rv = expr_map(right.as_ref(), tables, values)?;
+                    let lv = expr_map(left.as_ref(), table)?;
+                    let rv = expr_map(right.as_ref(), table)?;
                     if lv == None {
                         return Ok(None);
                     }

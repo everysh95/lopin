@@ -209,15 +209,16 @@ impl<RVT: Clone> BitAnd<Store<RVT>> for OpValues {
 }
 
 
-impl<LVT: Clone, RVT: Clone> BitOr<Store<RVT>> for Store<LVT> {
-    type Output = IDList;
-    fn bitor(self, rhs: Store<RVT>) -> Self::Output {
-        let mut ids: Vec<_> = self.get_ids();
-        let mut ids2: Vec<_> = rhs.get_ids();
-        ids.append(&mut ids2);
-        let uh: HashSet<_> = ids.iter().cloned().collect();
-        let result: Vec<_> = uh.iter().cloned().collect();
-        IDList { ids: result }
+impl<LVT: Clone> BitOr<Store<LVT>> for Store<LVT> {
+    type Output = Store<LVT>;
+    fn bitor(self, rhs: Store<LVT>) -> Self::Output {
+        let mut res = self.clone();
+        for id in rhs.get_ids() {
+            if self.select(id).is_none() {
+                res |= (id, rhs.select(id).unwrap())
+            }
+        }
+        res
     }
 }
 
@@ -340,3 +341,15 @@ impl<LVT: Clone> Shr<Store<LVT>> for Store<LVT> {
         rhs << self        
     }
 }
+
+impl<LVT: Clone> Shr<usize> for Store<LVT> {
+    type Output = Store<LVT>;
+    fn shr(self, rhs: usize) -> Self::Output {
+        let mut res = store();
+        for (i,v) in self.values{
+            res |= (i + rhs,v);
+        }
+        res
+    }
+}
+

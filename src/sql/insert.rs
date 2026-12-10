@@ -1,6 +1,6 @@
 use sqlparser::ast::{Insert, TableObject::TableName};
 
-use crate::{DataBaseError, DataBaseLike, Store, Table, TableAnyValue, create_db_error, sql::{core::expr_map, select::select_map}, store};
+use crate::{DataBaseError, DataBaseLike, Store, TableAnyValue, create_db_error, sql::{core::expr_map, select::select_map}, store, table};
 
 pub fn insert_table_map(st: &Insert) -> String {
     match st.clone().table {
@@ -9,7 +9,7 @@ pub fn insert_table_map(st: &Insert) -> String {
     }
 }
 
-pub async fn insert_values_map<DB: DataBaseLike>(st: &Insert,db: &DB,tables: &Store<Table>) -> Result<Store<Store<TableAnyValue>>,DataBaseError> {
+pub async fn insert_values_map<DB: DataBaseLike>(st: &Insert,db: &DB) -> Result<Store<Store<TableAnyValue>>,DataBaseError> {
     if let Some(rs) = st.source.clone() {
         match *rs.body.clone() {
             sqlparser::ast::SetExpr::Values(values) => {
@@ -17,7 +17,7 @@ pub async fn insert_values_map<DB: DataBaseLike>(st: &Insert,db: &DB,tables: &St
                 for vl in values.rows {
                     let mut row: Store<TableAnyValue> = store();
                     for (ve,i) in vl.iter().cloned().zip(1..(vl.len() + 1)) {
-                        if let Some(v) = expr_map(&ve, tables, &None)? {
+                        if let Some(v) = expr_map(&ve, &table("_"))? {
                             row = row | (i,v);
                         }
                     }

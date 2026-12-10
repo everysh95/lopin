@@ -19,6 +19,32 @@ async fn it_works_01() {
 }
 
 #[tokio::test]
+async fn it_works_11() {
+    let db = database();
+    let _result = run_sql(&db,
+        "
+            create table test01 (
+                col01 integer,
+                col02 text,
+                col03 float,
+                col04 boolean
+            );
+            create table test11 (
+                col11 integer,
+                col12 text,
+                col13 float,
+                col14 boolean
+            );
+            insert into test01 values (0,'',0.0,false);
+            insert into test11 values (0,'',0.0,false);
+            update test01 set col01 = 1;
+            update test11 set col11 = 1;
+            select t01.*,t10.col11 from test01 as t01 join test11 as t10 on t01.col01=t10.col11 where col01 = 1;
+        ",
+    ).await.unwrap();
+}
+
+#[tokio::test]
 async fn it_works_02() {
     let db = remote_database();
     let _result = run_sql(
@@ -138,6 +164,8 @@ async fn it_works_06() {
             insert into test01 values (0,'',0.0,false);
             update test01 set col01 = 1;
             select * from test01 where col01 = 1;
+            select test01.col02 from test01 where col01 = 1;
+            select t.col02 from test01 as t where t.col01 = 1;
             delete from test01;
         ",
     ).await.unwrap();
@@ -147,6 +175,7 @@ async fn it_works_06() {
             select * from test01 where col01 = 1;
         ",
     ).await.unwrap();
+    // println!("r2\n{}",result2);
     assert_ne!(format!("{}",result),format!("{}",result2))
 }
 

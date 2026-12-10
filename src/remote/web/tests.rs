@@ -79,13 +79,13 @@ async fn it_works_03() {
   assert_eq!(format!("{:?}",db.select_table("test11").await.unwrap()),format!("{:?}",db2.select_table("test11").await.unwrap()));
   assert_eq!(format!("{:?}",db.select_table("test12").await.unwrap()),format!("{:?}",db2.select_table("test12").await.unwrap()));
   assert_eq!(format!("{:?}",db.select_table("test21").await.unwrap()),format!("{:?}",db2.select_table("test21").await.unwrap()));
-  // assert_eq!(format!("{:?}",db.select_table("test22").await.unwrap()),format!("{:?}",db2.select_table("test22").await.unwrap()));
+  assert_eq!(format!("{:?}",db.select_table("test22").await.unwrap()),format!("{:?}",db2.select_table("test22").await.unwrap()));
   assert_eq!(format!("{:?}",db3.select_table("test11").await.unwrap()),format!("{:?}",db2.select_table("test11").await.unwrap()));
   assert_eq!(format!("{:?}",db3.select_table("test12").await.unwrap()),format!("{:?}",db2.select_table("test12").await.unwrap()));
   assert_eq!(format!("{:?}",db3.select_table("test21").await.unwrap()),format!("{:?}",db2.select_table("test21").await.unwrap()));
-  // assert_eq!(format!("{:?}",db3.select_table("test22").await.unwrap()),format!("{:?}",db2.select_table("test22").await.unwrap()));
+  assert_eq!(format!("{:?}",db3.select_table("test22").await.unwrap()),format!("{:?}",db2.select_table("test22").await.unwrap()));
   assert_eq!(format!("{:?}",db3.select_table("test11").await.unwrap()),format!("{:?}",db.select_table("test11").await.unwrap()));
   assert_eq!(format!("{:?}",db3.select_table("test12").await.unwrap()),format!("{:?}",db.select_table("test12").await.unwrap()));
   assert_eq!(format!("{:?}",db3.select_table("test21").await.unwrap()),format!("{:?}",db.select_table("test21").await.unwrap()));
-  // assert_eq!(format!("{:?}",db3.select_table("test22").await.unwrap()),format!("{:?}",db.select_table("test22").await.unwrap()));
+  assert_eq!(format!("{:?}",db3.select_table("test22").await.unwrap()),format!("{:?}",db.select_table("test22").await.unwrap()));
 }
