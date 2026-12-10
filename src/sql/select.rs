@@ -218,17 +218,16 @@ pub fn select_col_map(st: &Select, table: &Table) -> Arc<dyn Fn(Store<TableAnyVa
     let st = st.clone();
     Arc::new(move |value| {
         let mut res = store();
-        let value = Some(value);
         for sti in st.projection.clone() {
             match sti {
                 sqlparser::ast::SelectItem::UnnamedExpr(expr) => {
-                    res = res | expr_map(&expr, &table)?;
+                    res = res | expr_map(&expr, &(table.skeleton("_") | value.clone()))?;
                 },
                 sqlparser::ast::SelectItem::ExprWithAlias { expr, alias:_ } => {
-                    res = res | expr_map(&expr, &table)?;
+                    res = res | expr_map(&expr, &(table.skeleton("_") | value.clone()))?;
                 },
                 sqlparser::ast::SelectItem::Wildcard(_) => {
-                    return Ok(value.clone().unwrap_or(store()));
+                    return Ok(value.clone());
                 },
                 sqlparser::ast::SelectItem::QualifiedWildcard(k,_ ) => {
                     match k {
@@ -239,7 +238,7 @@ pub fn select_col_map(st: &Select, table: &Table) -> Arc<dyn Fn(Store<TableAnyVa
                             if cids.get_ids().len() == 0 {
                                 return Err(create_db_error(format!("table not found:{}",&table_name)));
                             }
-                            res = res | cids & value.clone().unwrap_or(store());
+                            res = res | cids & value.clone()
                         }
                     }
                 }
