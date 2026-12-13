@@ -76,7 +76,7 @@ fn wrap_result_hander(result: DBResult) {
 async fn init_handler(State(state): State<WSDataBase>) -> Json<Store<Table>> {
     let mut tables = store();
     for table_name in state.db.get_names().await {
-        let table = state.select_table(&table_name).await.ok();
+        let table = state.select(&table_name).await.ok();
         tables |= table;
     }
     Json(tables)
@@ -443,8 +443,11 @@ impl DataBaseLike for WSDataBase {
         self.send_links(&com).await?;
         Ok(())
     }
-    async fn select_table(&self,table_name: &str) -> TableResult{
-        self.db.select_table(table_name).await
+    async fn select(&self,table_name: &str) -> TableResult{
+        self.db.select(table_name).await
+    }
+    async fn select_tmp(&self) -> TableResult {
+        self.db.select_tmp().await
     }
     async fn insert(&self, table_name: &str, values: Store<Store<TableAnyValue>>) -> DBResult {
         let com = Command::Insert((table_name.to_string(), values.clone()));

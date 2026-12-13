@@ -23,8 +23,8 @@ async fn it_works_01() {
   db.link_stop().await;
   db2.link_stop().await;
 
-  assert_eq!(format!("{:?}",db.select_table("test01").await),format!("{:?}",db2.select_table("test01").await));
-  assert_eq!(format!("{:?}",db.select_table("test02").await),format!("{:?}",db2.select_table("test02").await));
-  assert_eq!(format!("{:?}",db.select_table("test11").await),format!("{:?}",db2.select_table("test11").await));
-  assert_eq!(format!("{:?}",db.select_table("test12").await),format!("{:?}",db2.select_table("test12").await));
+  assert_eq!(format!("{:?}",db.select("test01").await),format!("{:?}",db2.select("test01").await));
+  assert_eq!(format!("{:?}",db.select("test02").await),format!("{:?}",db2.select("test02").await));
+  assert_eq!(format!("{:?}",db.select("test11").await),format!("{:?}",db2.select("test11").await));
+  assert_eq!(format!("{:?}",db.select("test12").await),format!("{:?}",db2.select("test12").await));
 }

@@ -1,7 +1,7 @@
 use std::{fmt::{Debug, Display}, sync::Arc};
 use tokio::sync::RwLock;
 
-use crate::{IDListLike, Store, StoreLike, Table, TableAnyValue, core::store::IDList, op_fn, op_where, store};
+use crate::{IDListLike, Store, StoreLike, Table, TableAnyValue, col_int, core::store::IDList, op_fn, op_where, store, table};
 
 #[derive(Debug,Clone)]
 pub struct DataBaseError {
@@ -65,7 +65,8 @@ impl Display for DataBaseError {
 pub trait DataBaseLike {
     fn create_table(&self,table: Table) -> impl std::future::Future<Output = DBResult> + Send;
     fn delete_table(&self,table_name: &str) -> impl std::future::Future<Output = DBResult> + Send;
-    fn select_table(&self,table_name: &str) -> impl std::future::Future<Output = TableResult> + Send;
+    fn select(&self,table_name: &str) -> impl std::future::Future<Output = TableResult> + Send;
+    fn select_tmp(&self) -> impl std::future::Future<Output = TableResult> + Send;
     fn insert(&self,table_name: &str,values: Store<Store<TableAnyValue>>) -> impl std::future::Future<Output = DBResult> + Send;
     fn update(&self,table_name: &str,values: Store<Store<Option<TableAnyValue>>>) -> impl std::future::Future<Output = DBResult> + Send;
     fn dalete(&self,table_name: &str,ids: IDList) -> impl std::future::Future<Output = DBResult> + Send;
@@ -104,7 +105,7 @@ impl DataBaseLike for DataBase {
         }
         Ok(())
     }
-    async fn select_table(&self,table_name: &str) -> TableResult{
+    async fn select(&self,table_name: &str) -> TableResult{
         match (self.table_names.read().await.clone() & op_where(|n| &n == table_name) & self.tables.read().await.clone()).get_values().get(0)
         {
             Some(r) => {
@@ -114,6 +115,9 @@ impl DataBaseLike for DataBase {
                 Err(create_db_error(format!("table {} not found",table_name)))
             }
         }
+    }
+    async fn select_tmp(&self) -> TableResult {
+        Ok((table("") | col_int("")) | (store() | 1 as i64))
     }
     async fn insert(&self,table_name: &str,values: Store<Store<TableAnyValue>>) -> DBResult{
         let tables = self.tables.read().await;

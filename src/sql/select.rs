@@ -9,7 +9,7 @@ pub async fn select_map<DB: DataBaseLike>(q: &Query,st: &Select,db: &DB,name:&st
     let tj = st.from.first();
     let table = match tj {
         Some(tj) => select_join_map(tj,db).await?,
-        None => (table("") | col_int("")) | (store() | 1 as i64)
+        None => db.select_tmp().await?
     };
 
     let op = select_where_map(&st, &table);
@@ -54,11 +54,11 @@ async fn factor_table<DB: DataBaseLike>(f: &TableFactor, db: &DB) -> Result<Tabl
             match alias {
                 Some(a) => {
                     let name = a.name.value.to_string();
-                    let t = db.select_table(&table_name).await?;
+                    let t = db.select(&table_name).await?;
                     Ok(t.rename(&name))
                 }
                 None => {
-                    db.select_table(&table_name).await
+                    db.select(&table_name).await
                 }
             }
         },
