@@ -1,4 +1,4 @@
-use crate::{database, db::run_sql, remote::{db::remote_database, web::db::http_database}};
+use crate::{database, db::run_sql, remote::{socket::db::remote_database, websocket::db::http_database}};
 
 #[tokio::test]
 async fn it_works_01() {

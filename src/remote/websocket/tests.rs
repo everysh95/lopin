@@ -1,4 +1,4 @@
-use crate::{DataBaseLike, col_float, col_int, col_str, remote::web::db::http_database, table};
+use crate::{DataBaseLike, col_float, col_int, col_str, remote::websocket::db::http_database, table};
 
 
 #[tokio::test]
