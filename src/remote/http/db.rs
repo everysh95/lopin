@@ -251,6 +251,10 @@ impl HttpDataBase {
         }
         Ok(())
     }
+    pub async fn sync(&self) -> DBResult {
+        self.send_links(&Command::Sync).await?;
+        Ok(())
+    }
     async fn recieve_ws(&self, com: Command) -> DBResult {
         match com.clone() {
             Command::Sync => {}
