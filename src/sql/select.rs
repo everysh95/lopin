@@ -6,8 +6,11 @@ use crate::{DataBaseError, DataBaseLike, IDListLike, Store, StoreLike, Table, Ta
 
 
 pub async fn select_map<DB: DataBaseLike>(q: &Query,st: &Select,db: &DB,name:&str) -> Result<Table,DataBaseError>{
-    let tj = select_table_map(st)?;
-    let table = select_join_map(&tj,db).await?;
+    let tj = st.from.first();
+    let table = match tj {
+        Some(tj) => select_join_map(tj,db).await?,
+        None => (table("") | col_int("")) | (store() | 1 as i64)
+    };
 
     let op = select_where_map(&st, &table);
     let ids = table.view() & op_where(|d| op(d));
@@ -42,13 +45,6 @@ pub async fn select_map<DB: DataBaseLike>(q: &Query,st: &Select,db: &DB,name:&st
         table |= values.select(id).unwrap();
     }
     Ok(table)
-}
-
-pub fn select_table_map(st: &Select) -> Result<TableWithJoins,DataBaseError>{
-    match st.from.first() {
-        None => Err(create_db_error(format!("expected from"))),
-        Some(f) => Ok(f.clone())
-    }
 }
 
 async fn factor_table<DB: DataBaseLike>(f: &TableFactor, db: &DB) -> Result<Table,DataBaseError> {

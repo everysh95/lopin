@@ -45,6 +45,16 @@ async fn it_works_11() {
 }
 
 #[tokio::test]
+async fn it_works_12() {
+    let db = database();
+    let _result = run_sql(&db,
+        "
+            select 1;
+        ",
+    ).await.unwrap();
+}
+
+#[tokio::test]
 async fn it_works_02() {
     let db = remote_database();
     let _result = run_sql(
