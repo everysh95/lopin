@@ -22,7 +22,7 @@ use crate::{
 };
 
 #[derive(Debug,Clone)]
-pub struct HttpDataBase {
+pub struct WSDataBase {
     db: DataBase,
     link_start_job: Arc<RwLock<Option<JoinHandle<()>>>>,
     link_jobs: Arc<RwLock<Vec<JoinHandle<DBResult>>>>,
@@ -31,10 +31,10 @@ pub struct HttpDataBase {
     rec_sender: Sender<Command>,
 }
 
-pub fn http_database() -> HttpDataBase {
+pub fn ws_database() -> WSDataBase {
     let (ws_sender, _) = tokio::sync::broadcast::channel::<Command>(5);
     let (rec_sender, _) = tokio::sync::broadcast::channel::<Command>(5);
-    HttpDataBase {
+    WSDataBase {
         db: database(),
         link_jobs: Arc::new(RwLock::new(vec![])),
         ws_jobs: Arc::new(RwLock::new(vec![])),
@@ -73,7 +73,7 @@ fn wrap_result_hander(result: DBResult) {
     }
 }
 
-async fn init_handler(State(state): State<HttpDataBase>) -> Json<Store<Table>> {
+async fn init_handler(State(state): State<WSDataBase>) -> Json<Store<Table>> {
     let mut tables = store();
     for table_name in state.db.get_names().await {
         let table = state.select_table(&table_name).await.ok();
@@ -84,42 +84,42 @@ async fn init_handler(State(state): State<HttpDataBase>) -> Json<Store<Table>> {
 
 async fn link_handler(
     socket_upgrade: WebSocketUpgrade,
-    State(state): State<HttpDataBase>,
+    State(state): State<WSDataBase>,
 ) -> axum::http::Response<axum::body::Body> {
     socket_upgrade.on_upgrade(async move |socket| {
         state.add_socket(socket).await;
     })
 }
 
-async fn ct_hander(State(state): State<HttpDataBase>, Json(table): Json<Table>) {
+async fn ct_hander(State(state): State<WSDataBase>, Json(table): Json<Table>) {
     wrap_result_hander(state.create_table(table).await);
 }
-async fn dt_hander(State(state): State<HttpDataBase>, Path(table_name): Path<String>) {
+async fn dt_hander(State(state): State<WSDataBase>, Path(table_name): Path<String>) {
     wrap_result_hander(state.delete_table(&table_name).await);
 }
 async fn insert_hander(
-    State(state): State<HttpDataBase>,
+    State(state): State<WSDataBase>,
     Path(table_name): Path<String>,
     Json(values): Json<Store<Store<TableAnyValue>>>,
 ) {
     wrap_result_hander(state.insert(&table_name, values).await);
 }
 async fn update_hander(
-    State(state): State<HttpDataBase>,
+    State(state): State<WSDataBase>,
     Path(table_name): Path<String>,
     Json(values): Json<Store<Store<Option<TableAnyValue>>>>,
 ) {
     wrap_result_hander(state.update(&table_name, values).await);
 }
 async fn delete_hander(
-    State(state): State<HttpDataBase>,
+    State(state): State<WSDataBase>,
     Path((table_name,id)): Path<(String,usize)>,
 ) {
     let s = store() | (id, ());
     wrap_result_hander(state.dalete(&table_name, s.clone() & s).await);
 }
 
-impl HttpDataBase {
+impl WSDataBase {
     pub async fn dummy_link(&self) {
         {
             let ldb = self.clone();
@@ -427,7 +427,7 @@ impl HttpDataBase {
     }
 }
 
-impl DataBaseLike for HttpDataBase {
+impl DataBaseLike for WSDataBase {
     async fn get_names(&self) -> Vec<String> {
         self.db.get_names().await
     }
@@ -468,7 +468,7 @@ impl DataBaseLike for HttpDataBase {
     }
 }
 
-impl Display for HttpDataBase {
+impl Display for WSDataBase {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_fmt(format_args!("{}", self.db))?;
         Ok(())

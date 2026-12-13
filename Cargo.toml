@@ -1,6 +1,6 @@
 [package]
 name = "lopin"
-version = "0.1.78"
+version = "0.1.79"
 edition = "2021"
 license = "MIT"
 description = "lopin - library of pipeline input"
@@ -10,7 +10,10 @@ authors = ["Sato <satohiroaki88@gmail.com>"]
 
 [dependencies]
 axum = { version = "0.8.9", features = ["ws"] }
+axum-extra = { version = "0.12.6", features = ["typed-header"] }
+base64 = "0.23.1"
 futures-util = "0.3.34"
+getrandom = { version = "0.4.4", features = ["sys_rng"] }
 reqwest = { version = "0.13.5", features = ["json"] }
 reqwest-websocket = { version = "0.6.0", features = ["json"] }
 serde = { version = "1.0.229", features = ["derive"] }

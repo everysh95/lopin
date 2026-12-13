@@ -1,9 +1,9 @@
-use crate::{DataBaseLike, col_float, col_int, col_str, remote::websocket::db::http_database, table};
+use crate::{DataBaseLike, col_float, col_int, col_str, remote::ws::ws_database, table};
 
 
 #[tokio::test]
 async fn it_works_01() {
-  let db = http_database();
+  let db = ws_database();
   db.dummy_link().await;
 
   let t1 = table("test01") | col_float("test01") | col_int("test02") | col_str("test03");
@@ -17,7 +17,7 @@ async fn it_works_01() {
 
 #[tokio::test]
 async fn it_works_02() {
-  let db = http_database();
+  let db = ws_database();
   db.link_start("[::]:8001").await.unwrap();
 
   let t1 = table("test01") | col_float("test01") | col_int("test02") | col_str("test03");
@@ -25,7 +25,7 @@ async fn it_works_02() {
   db.create_table(t1).await.unwrap();
   db.create_table(t2).await.unwrap();
 
-  let db2 = http_database();
+  let db2 = ws_database();
   db2.init("http://[::1]:8001").await.unwrap();
 
   let t11 = table("test11") | col_float("test01") | col_int("test02") | col_str("test03");
@@ -53,13 +53,13 @@ async fn it_works_02() {
 
 #[tokio::test]
 async fn it_works_03() {
-  let db = http_database();
+  let db = ws_database();
   db.link_start("[::]:8002").await.unwrap();
 
-  let db2 = http_database();
+  let db2 = ws_database();
   db2.init("http://[::1]:8002").await.unwrap();
 
-  let db3 = http_database();
+  let db3 = ws_database();
   db3.init("http://[::1]:8002").await.unwrap();
 
   let t11 = table("test11") | col_float("test01") | col_int("test02") | col_str("test03");
